@@ -11,6 +11,13 @@
 | `跨年告白.html` | 32KB | 跨年 23:50 表白页：星空 + 倒计时 + 漂浮信封，到点解锁告白卡（含趣味交互：偷看调侃、拒绝按钮会跑）。到点时调用 `window.Heart1to1.replay()` 播放爱心。 |
 | `粒子爱心.html` | 12KB | 早期 2D 光流版（探索阶段的中间产物，非最终形态，保留参考）。 |
 
+## 在线预览（GitHub Pages）
+
+- 导航入口：https://aqr325.github.io/butterfly-heart-confession/
+- 主交付（纯代码版）：https://aqr325.github.io/butterfly-heart-confession/3d-butterfly-heart.html
+- 像素级 1:1 版：https://aqr325.github.io/butterfly-heart-confession/3d-butterfly-heart-1to1.html
+- 跨年表白页：https://aqr325.github.io/butterfly-heart-confession/year-end-confession.html
+
 ## 使用方法
 
 - 直接双击任意 `.html` 在浏览器打开即可（零依赖、无网络请求）。
