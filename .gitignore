@@ -3,3 +3,5 @@ _diag/
 *.png
 node_modules/
 3D蝴蝶爱心-1比1.html
+# 根目录英文别名（本地预览 iframe 用，docs/ 下的同名文件保留入库）
+/3d-butterfly-heart.html

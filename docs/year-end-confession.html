@@ -3,903 +3,697 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>跨年告白 · 23:50</title>
-<meta name="description" content="12月31日 23:50 有一句想对你说的话" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700;900&display=swap" rel="stylesheet" />
+<title>告白 · React Bits 组件组合</title>
 <style>
   :root {
-    --night-1: #0b1026;
-    --night-2: #191b3e;
-    --night-3: #2b1b4e;
-    --gold: #f5d78e;
-    --gold-soft: #ffe9bd;
-    --rose: #ff6f91;
-    --rose-deep: #e8657f;
-    --ink: #f7f3ea;
-    --ink-soft: #b8b3d0;
-    --line: rgba(245, 215, 142, 0.35);
-    --serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
-    --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --bg: #07060d;
+    --ink: #f2ecff;
+    --sub: rgba(226, 216, 255, 0.62);
+    --pink: #ff6fa8;
+    --violet: #9b6bff;
+    --cyan: #5fd4ff;
   }
-
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { height: 100%; }
-
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
   body {
-    font-family: var(--sans);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
     color: var(--ink);
-    background: radial-gradient(125% 95% at 50% 0%, var(--night-3) 0%, var(--night-2) 45%, var(--night-1) 100%);
-    background-attachment: fixed;
-    min-height: 100vh;
-    overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
   }
-
-  /* ---------- 星空 ---------- */
-  #stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
-  .star {
-    position: absolute;
-    border-radius: 50%;
-    background: #fff;
-    opacity: .45;
-    animation: twinkle var(--tw, 3.2s) ease-in-out infinite;
-  }
-  @keyframes twinkle {
-    0%, 100% { opacity: .12; transform: scale(.75); }
-    50%      { opacity: .9;  transform: scale(1.25); }
-  }
-
-  /* ---------- 粒子爱心光流（23:50 解锁后显现） ---------- */
-  #heartBg {
-    position: fixed; inset: 0; width: 100vw; height: 100vh;
-    z-index: 1; opacity: 0; pointer-events: none;
-    transition: opacity 1.8s ease;
-  }
-  #heartBg.on { opacity: 1; }
-  .heart-scrim {
-    position: fixed; inset: 0; z-index: 2; pointer-events: none;
-    background: radial-gradient(ellipse 36% 30% at 50% 46%,
-      rgba(5, 6, 12, 0.80) 0%, rgba(5, 6, 12, 0.44) 55%, transparent 100%);
-    opacity: 0; transition: opacity 1.4s ease;
-  }
-  .heart-scrim.on { opacity: 1; }
-  body.heart-on .card {
-    background: transparent;
-    border-color: transparent;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: none;
-  }
-  body.heart-on .kicker,
-  body.heart-on .confess-line,
-  body.heart-on .letter,
-  body.heart-on .sign,
-  body.heart-on .result {
-    text-shadow: 0 2px 26px rgba(5, 6, 12, 0.96), 0 0 10px rgba(5, 6, 12, 0.9);
-  }
-
-  /* ---------- 彩蛋画布 ---------- */
-  #fx { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
-
-  /* ---------- 舞台 ---------- */
+  /* 图层堆叠：极光 < 星尘 < 星点 < 内容 < 点击火花 */
+  #root { position: fixed; inset: 0; }
+  .layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .stage {
-    position: relative;
-    z-index: 3;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 40px 24px;
+    position: absolute; inset: 0; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px;
   }
-
-  .hidden { display: none !important; }
-
   .eyebrow {
-    font-size: 12px;
-    letter-spacing: .3em;
-    text-transform: uppercase;
-    color: var(--gold);
-    margin-bottom: 18px;
-    font-weight: 500;
+    font-size: 12px; letter-spacing: 0.42em; text-transform: uppercase;
+    color: rgba(220, 208, 255, 0.5); margin-bottom: 26px;
   }
-
-  .focus-glow {
-    position: absolute;
-    width: min(560px, 92vw);
-    height: min(560px, 92vw);
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background: radial-gradient(circle, rgba(245, 215, 142, 0.16) 0%, rgba(255, 111, 145, 0.07) 40%, transparent 72%);
-    filter: blur(6px);
-    pointer-events: none;
-    z-index: -1;
-    animation: breathe 6s ease-in-out infinite;
+  .heart-wrap { margin-bottom: -34px; }
+  .ptext-wrap { width: min(1080px, 96vw); height: 300px; }
+  .sub {
+    margin-top: 4px; font-size: clamp(15px, 2.2vw, 22px); letter-spacing: 0.12em;
+    color: var(--sub);
   }
-  @keyframes breathe {
-    0%, 100% { opacity: .75; transform: translate(-50%, -50%) scale(.96); }
-    50%      { opacity: 1;   transform: translate(-50%, -50%) scale(1.04); }
+  .counter-row {
+    margin-top: 34px; display: flex; align-items: baseline; gap: 14px;
   }
-
-  /* ---------- 状态 A：等待 ---------- */
-  #waiting .headline {
-    font-family: var(--serif);
-    font-weight: 700;
-    font-size: clamp(24px, 5vw, 40px);
-    line-height: 1.5;
-    letter-spacing: .04em;
-    color: var(--ink);
-  }
-  #waiting .headline em {
-    font-style: normal;
-    color: var(--gold-soft);
-  }
-
-  .countdown {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: 4px;
-    margin: 34px 0 8px;
+  .counter-num {
+    font-size: clamp(40px, 6vw, 72px); font-weight: 800; line-height: 1;
     font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, #ffffff 0%, #ffc0e0 46%, #b98bff 100%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   }
-  .countdown .unit { display: flex; flex-direction: column; align-items: center; min-width: 58px; }
-  .countdown .num {
-    font-family: var(--serif);
-    font-weight: 900;
-    font-size: clamp(38px, 8.5vw, 62px);
-    line-height: 1;
-    color: var(--gold);
-    text-shadow: 0 0 26px rgba(245, 215, 142, 0.45);
-    font-variant-numeric: tabular-nums;
+  .counter-label { font-size: 13px; letter-spacing: 0.26em; color: rgba(220, 208, 255, 0.55); }
+  .sign { margin-top: 22px; font-size: clamp(14px, 1.8vw, 19px); letter-spacing: 0.1em; }
+  .foot { margin-top: 30px; font-size: 12px; letter-spacing: 0.22em; color: rgba(210, 198, 255, 0.4); }
+  .hint {
+    position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+    z-index: 30; font-size: 11.5px; letter-spacing: 0.26em;
+    color: rgba(210, 198, 255, 0.36);
   }
-  .countdown .cap {
-    margin-top: 10px;
-    font-size: 12px;
-    letter-spacing: .2em;
-    color: var(--ink-soft);
+  .spark-layer { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+  .vignette {
+    position: absolute; inset: 0; z-index: 10; pointer-events: none;
+    background: radial-gradient(120% 100% at 50% 45%, transparent 40%, rgba(5, 4, 12, 0.62) 100%);
   }
-  .countdown .sep {
-    font-family: var(--serif);
-    font-size: clamp(28px, 6vw, 44px);
-    color: var(--ink-soft);
-    opacity: .55;
-    padding-bottom: 22px;
-    animation: blink 1s steps(2) infinite;
+  /* 点击心形后的转场层：溶解到 3D 蝴蝶爱心 */
+  .enter-overlay {
+    position: fixed; inset: 0; z-index: 60; background: #07060d;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.62s cubic-bezier(0.4, 0, 0.2, 1);
   }
-  @keyframes blink { 0%, 100% { opacity: .55; } 50% { opacity: .12; } }
-
-  .unlock-line {
-    font-size: 13px;
-    letter-spacing: .16em;
-    color: var(--ink-soft);
-    margin-bottom: 30px;
+  .enter-overlay.is-in { opacity: 1; pointer-events: auto; }
+  .enter-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  .back-btn {
+    position: absolute; top: 22px; left: 22px; z-index: 2;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 16px; border-radius: 999px; cursor: pointer;
+    background: rgba(20, 14, 34, 0.5); border: 1px solid rgba(255, 180, 220, 0.26);
+    color: rgba(240, 228, 255, 0.82); font-size: 12.5px; letter-spacing: 0.2em;
+    backdrop-filter: blur(10px); transition: all 0.25s ease;
+    opacity: 0; transform: translateY(-8px); pointer-events: none;
   }
-
-  /* 信封 */
-  .envelope-box {
-    position: relative;
-    width: 190px;
-    height: 140px;
-    margin: 6px auto 26px;
-    animation: floaty 4.2s ease-in-out infinite;
+  .back-btn.is-in { opacity: 1; transform: none; pointer-events: auto; }
+  .back-btn:hover { background: rgba(48, 26, 62, 0.72); border-color: rgba(255, 180, 220, 0.55); color: #fff; }
+  .heart-zone { cursor: pointer; position: relative; }
+  .heart-zone::after {
+    content: ""; position: absolute; inset: -18px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 143, 196, 0.16) 0%, transparent 70%);
+    opacity: 0; transition: opacity 0.35s ease; pointer-events: none;
   }
-  @keyframes floaty {
-    0%, 100% { transform: translateY(0) rotate(-1.2deg); }
-    50%      { transform: translateY(-9px) rotate(1.2deg); }
+  .heart-zone:hover::after { opacity: 1; }
+  .heart-tip {
+    margin-top: 2px; font-size: 11px; letter-spacing: 0.3em;
+    color: rgba(255, 190, 224, 0.5);
+    animation: tipBreath 3.2s ease-in-out infinite;
   }
-  .envelope-box.wiggle { animation: wiggle .6s ease-in-out; }
-  @keyframes wiggle {
-    0%, 100% { transform: translateX(0) rotate(0); }
-    20% { transform: translateX(-8px) rotate(-4deg); }
-    40% { transform: translateX(8px) rotate(4deg); }
-    60% { transform: translateX(-6px) rotate(-3deg); }
-    80% { transform: translateX(6px) rotate(2deg); }
-  }
-  .envelope-svg { width: 100%; height: 100%; overflow: visible; }
-
-  .peek-btn {
-    font-family: var(--sans);
-    font-size: 14px;
-    color: var(--gold);
-    background: transparent;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 9px 20px;
-    cursor: pointer;
-    transition: background .25s, transform .2s, border-color .25s;
-    letter-spacing: .06em;
-  }
-  .peek-btn:hover { background: rgba(245, 215, 142, 0.12); border-color: var(--gold); transform: translateY(-1px); }
-  .peek-btn:active { transform: translateY(0) scale(.97); }
-  .peek-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-
-  .tease {
-    margin-top: 16px;
-    min-height: 22px;
-    font-size: 14px;
-    color: var(--rose);
-    letter-spacing: .04em;
-    opacity: 0;
-    transform: translateY(6px);
-    transition: opacity .3s, transform .3s;
-  }
-  .tease.show { opacity: 1; transform: translateY(0); }
-
-  /* ---------- 状态 B：告白 ---------- */
-  #reveal { opacity: 0; transform: translateY(18px) scale(.98); transition: opacity .7s ease, transform .7s ease; }
-  #reveal.on { opacity: 1; transform: none; }
-
-  .card {
-    max-width: 680px;
-    width: 100%;
-    padding: clamp(30px, 6vw, 52px) clamp(22px, 5vw, 46px);
-    background: linear-gradient(165deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
-    border: 1px solid var(--line);
-    border-radius: 22px;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
-  }
-
-  .card .kicker {
-    font-size: 12px;
-    letter-spacing: .3em;
-    color: var(--gold);
-    text-transform: uppercase;
-    margin-bottom: 22px;
-  }
-
-  .confess-line {
-    font-family: var(--serif);
-    font-weight: 900;
-    font-size: clamp(30px, 7vw, 52px);
-    line-height: 1.4;
-    color: var(--ink);
-    letter-spacing: .02em;
-  }
-  .confess-line .heart { color: var(--rose); }
-
-  .letter {
-    margin: 24px auto 0;
-    max-width: 40ch;
-    font-size: 16px;
-    line-height: 2;
-    color: var(--ink-soft);
-    letter-spacing: .03em;
-  }
-  .sign {
-    margin-top: 22px;
-    font-family: var(--serif);
-    font-size: 16px;
-    color: var(--gold-soft);
-    letter-spacing: .05em;
-  }
-
-  .actions {
-    margin-top: 34px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 14px;
-    justify-content: center;
-    align-items: center;
-    position: relative;
-  }
-  .btn-accept, .btn-reject {
-    font-family: var(--sans);
-    font-size: 15px;
-    border: none;
-    border-radius: 999px;
-    padding: 14px 30px;
-    cursor: pointer;
-    transition: transform .2s, box-shadow .3s, opacity .3s;
-    position: relative;
-  }
-  .btn-accept {
-    font-weight: 700;
-    color: #2b1b4e;
-    background: linear-gradient(135deg, var(--rose) 0%, var(--rose-deep) 100%);
-    box-shadow: 0 10px 30px rgba(255, 111, 145, 0.35);
-    letter-spacing: .05em;
-  }
-  .btn-accept:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(255, 111, 145, 0.5); }
-  .btn-accept:active:not(:disabled) { transform: scale(.97); }
-  .btn-accept:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-  .btn-accept:disabled { cursor: default; opacity: .92; }
-
-  .btn-reject {
-    color: var(--ink-soft);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(184, 179, 208, 0.35);
-    letter-spacing: .05em;
-    transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), opacity .3s, background .3s;
-  }
-  .btn-reject:hover { background: rgba(255, 255, 255, 0.1); }
-  .btn-reject:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-
-  .result {
-    margin-top: 26px;
-    font-family: var(--serif);
-    font-size: clamp(20px, 4.4vw, 28px);
-    color: var(--gold-soft);
-    letter-spacing: .05em;
-  }
-
-  .badge {
-    position: fixed;
-    right: 14px;
-    bottom: 12px;
-    z-index: 6;
-    font-size: 11px;
-    letter-spacing: .18em;
-    color: var(--ink-soft);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(184, 179, 208, 0.28);
-    padding: 5px 12px;
-    border-radius: 999px;
-  }
-
-  /* ---------- 动效克制 ---------- */
-  @media (prefers-reduced-motion: reduce) {
-    .star { animation: none; opacity: .35; }
-    .envelope-box { animation: none; }
-    .focus-glow { animation: none; }
-    .countdown .sep { animation: none; }
-    #reveal { transition: opacity .3s ease; }
-  }
-
-  @media (max-width: 420px) {
-    .countdown .unit { min-width: 44px; }
-    .countdown .num { font-size: 40px; }
-  }
+  @keyframes tipBreath { 0%, 100% { opacity: 0.32; } 50% { opacity: 0.85; } }
 </style>
 </head>
 <body>
+<div id="root"></div>
+<div class="spark-layer" id="spark-layer"></div>
+<div class="hint">移动光标扰动粒子　·　点击迸发火花　·　点击心形进入爱心动画</div>
+<div class="enter-overlay" id="enter-overlay">
+  <iframe class="enter-frame" id="enter-frame" title="3D 蝴蝶爱心" allow="autoplay; fullscreen"></iframe>
+  <button class="back-btn" id="back-btn" type="button">‹ 返回信笺</button>
+</div>
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
+<script type="text/babel">
+/* ======================================================================
+   组件全部来自 reactbits.dev（DavidHDev/react-bits）清单：
+   Backgrounds:  Soft Aurora · Particles
+   Text:         Particle Text · Count Up · Shiny Text
+   Animations:  Fade Content · Click Spark
+   Micro:       Pulse Heart
+   实现遵循各组件文档的 Props 语义与默认值。
+   ====================================================================== */
 
-<div id="stars" aria-hidden="true"></div>
-<canvas id="heartBg" aria-hidden="true"></canvas>
-<div class="heart-scrim" id="heartScrim" aria-hidden="true"></div>
-<canvas id="fx" aria-hidden="true"></canvas>
-
-<main class="stage">
-  <div class="focus-glow" aria-hidden="true"></div>
-
-  <!-- 状态 A：等待解锁 -->
-  <section id="waiting" aria-label="等待跨年夜 23:50">
-    <p class="eyebrow">跨年夜 · 有一句话想对你说</p>
-    <h1 class="headline">距离那个时刻<br>还剩<em> 一点点 </em></h1>
-
-    <div class="countdown" role="timer" aria-live="polite" aria-label="倒计时">
-      <div class="unit"><span class="num" id="cd-d">--</span><span class="cap">天</span></div>
-      <span class="sep" aria-hidden="true">:</span>
-      <div class="unit"><span class="num" id="cd-h">--</span><span class="cap">时</span></div>
-      <span class="sep" aria-hidden="true">:</span>
-      <div class="unit"><span class="num" id="cd-m">--</span><span class="cap">分</span></div>
-      <span class="sep" aria-hidden="true">:</span>
-      <div class="unit"><span class="num" id="cd-s">--</span><span class="cap">秒</span></div>
-    </div>
-
-    <p class="unlock-line" id="unlockLine">12 月 31 日 23:50 解锁</p>
-
-    <div class="envelope-box" id="envBox">
-      <svg class="envelope-svg" viewBox="0 0 190 140" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="envBody" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#3a2b63"/>
-            <stop offset="1" stop-color="#241a45"/>
-          </linearGradient>
-          <linearGradient id="envFlap" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#4a3878"/>
-            <stop offset="1" stop-color="#32255c"/>
-          </linearGradient>
-          <linearGradient id="envHeart" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#ff8fa8"/>
-            <stop offset="1" stop-color="#e8657f"/>
-          </linearGradient>
-        </defs>
-        <!-- 心（藏在信封里，解锁时冒出来） -->
-        <g id="heartGroup" style="transform-origin: 95px 70px;">
-          <path d="M95 62 C 95 55, 84 48, 76 55 C 70 60, 71 68, 75 72 C 81 79, 95 88, 95 88 C 95 88, 109 79, 115 72 C 119 68, 120 60, 114 55 C 106 48, 95 55, 95 62 Z"
-              fill="url(#envHeart)" opacity="0"/>
-        </g>
-        <!-- 信封主体 -->
-        <rect x="16" y="46" width="158" height="86" rx="10" fill="url(#envBody)" stroke="rgba(245,215,142,0.28)" stroke-width="1.5"/>
-        <!-- 封口折线 -->
-        <path d="M16 52 L95 96 L174 52" stroke="rgba(245,215,142,0.34)" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
-        <!-- 翻盖 -->
-        <g id="flapGroup" style="transform-origin: 95px 46px;">
-          <path d="M16 50 L95 92 L174 50 L174 44 Q95 12 16 44 Z" fill="url(#envFlap)" stroke="rgba(245,215,142,0.34)" stroke-width="1.5" stroke-linejoin="round"/>
-          <circle cx="95" cy="70" r="4.5" fill="var(--gold, #f5d78e)" opacity="0.85"/>
-        </g>
-        <!-- 金色丝带 -->
-        <rect x="16" y="86" width="158" height="3" fill="rgba(245,215,142,0.28)"/>
-      </svg>
-    </div>
-
-    <button class="peek-btn" id="peekBtn" type="button">提前偷看 👀</button>
-    <p class="tease" id="tease" aria-live="polite"></p>
-  </section>
-
-  <!-- 状态 B：告白 -->
-  <section id="reveal" class="hidden" aria-label="告白内容">
-    <div class="card">
-      <p class="kicker" id="revealKicker">23:50 · 新年之前</p>
-      <h2 class="confess-line" id="confessLine">我喜欢你，很久了<span class="heart">。</span></h2>
-      <p class="letter" id="letterBody">2026 就要过去了，这句话我其实藏了整整一年。<br>新的一年，想和你一起过。</p>
-      <p class="sign" id="signLine">—— 想和你一起跨年的人</p>
-      <div class="actions">
-        <button class="btn-accept" id="acceptBtn" type="button">我也喜欢你 ❤</button>
-        <button class="btn-reject" id="rejectBtn" type="button">再想想~</button>
-      </div>
-      <p class="result hidden" id="resultLine">太好啦！新年快乐！🎉</p>
-    </div>
-  </section>
-</main>
-
-<div class="badge hidden" id="badge">测试模式</div>
-
-<script>
-/* ============================================================
-   配置区 —— 万总只需改这里
-   ============================================================ */
+/* ---------- 配置 ---------- */
 const CONFIG = {
-  month: 12,          // 月
-  day: 31,            // 日
-  hour: 23,           // 时
-  minute: 50,         // 分
-  // ↓ 文案（把"你"换成她的名字/昵称更有杀伤力）
-  headlineSub: "一点点",
-  confessLine: '我喜欢你，很久了。',
-  letter: "2026 就要过去了，这句话我其实藏了整整一年。新的一年，想和你一起过。",
-  sign: "—— 想和你一起跨年的人",
-  acceptText: "我也喜欢你 ❤",
-  rejectText: "再想想~",
-  rejectRunText: "再想想嘛~ 😝",
-  resultLine: "太好啦！新年快乐！🎉",
-  teaseLines: [
-    "不行不行，还没到时间嘛~",
-    "好奇心害死猫 🐱",
-    "12 月 31 日 23:50，一分钟都不能提前！",
-    "忍住~ 马上就到了",
-    "你越看越没有惊喜了啦",
-    "（小声）其实我也等不及了"
-  ]
+  text: "我爱你",
+  highlight: "#ff8fc4",
+  restColor: "#e9dcff",
+  daysBaseDate: "2024-02-14",
+  countTarget: 1000,
+  sign: "愿你被温柔以待",
+  foot: "2026 · 12 · 31",
+};
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+const hex = h => {
+  h = h.replace("#", "");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+};
+const mix = (h1, h2, t) => {
+  const a = hex(h1), b = hex(h2);
+  return `rgb(${Math.round(lerp(a[0], b[0], t))},${Math.round(lerp(a[1], b[1], t))},${Math.round(lerp(a[2], b[2], t))})`;
 };
 
 /* ============================================================
-   基础
+   1) Backgrounds / Soft Aurora
+   柔和极光：3D 噪声风格色斑 + 余弦渐变调色 + screen 叠加
+   Props: blobs(色斑数组) · speed · base
    ============================================================ */
-const $ = (s) => document.querySelector(s);
-const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const previewMode = new URLSearchParams(location.search).has("preview");
-
-const elWaiting = $("#waiting");
-const elReveal = $("#reveal");
-const elEnvBox = $("#envBox");
-const elFlap = $("#flapGroup");
-const elHeart = $("#heartGroup");
-const elResult = $("#resultLine");
-
-if (previewMode) $("#badge").classList.remove("hidden");
-
-/* 文案注入 */
-document.title = "12月31日 23:50 · 有一句想对你说的话";
-$("#unlockLine").textContent = `${CONFIG.month} 月 ${CONFIG.day} 日 ${String(CONFIG.hour).padStart(2, "0")}:${String(CONFIG.minute).padStart(2, "0")} 解锁`;
-$("#confessLine").textContent = CONFIG.confessLine;
-$("#letterBody").textContent = CONFIG.letter;
-$("#signLine").textContent = CONFIG.sign;
-$("#acceptBtn").textContent = CONFIG.acceptText;
-$("#rejectBtn").textContent = CONFIG.rejectText;
-$("#resultLine").textContent = CONFIG.resultLine;
-
-/* ============================================================
-   星空
-   ============================================================ */
-(function buildStars() {
-  const box = $("#stars");
-  const n = window.innerWidth < 600 ? 70 : 130;
-  const frag = document.createDocumentFragment();
-  for (let i = 0; i < n; i++) {
-    const s = document.createElement("span");
-    s.className = "star";
-    const size = 1 + Math.random() * 2.2;
-    s.style.width = size + "px";
-    s.style.height = size + "px";
-    s.style.left = Math.random() * 100 + "%";
-    s.style.top = Math.random() * 100 + "%";
-    s.style.setProperty("--tw", (2.4 + Math.random() * 3.4).toFixed(2) + "s");
-    s.style.animationDelay = (Math.random() * 4).toFixed(2) + "s";
-    frag.appendChild(s);
-  }
-  box.appendChild(frag);
-})();
-
-/* ============================================================
-   倒计时
-   ============================================================ */
-function getTarget() {
-  const now = new Date();
-  let t = new Date(now.getFullYear(), CONFIG.month - 1, CONFIG.day, CONFIG.hour, CONFIG.minute, 0, 0);
-  if (t.getTime() <= now.getTime()) {
-    t = new Date(now.getFullYear() + 1, CONFIG.month - 1, CONFIG.day, CONFIG.hour, CONFIG.minute, 0, 0);
-  }
-  return t;
-}
-const TARGET = getTarget();
-
-const cdD = $("#cd-d"), cdH = $("#cd-h"), cdM = $("#cd-m"), cdS = $("#cd-s");
-function pad(n) { return String(n).padStart(2, "0"); }
-
-let ticking = false;
-function tick() {
-  const diff = TARGET.getTime() - Date.now();
-  if (diff <= 0) { reveal(); return; }
-  const s = Math.floor(diff / 1000);
-  cdD.textContent = pad(Math.floor(s / 86400));
-  cdH.textContent = pad(Math.floor((s % 86400) / 3600));
-  cdM.textContent = pad(Math.floor((s % 3600) / 60));
-  cdS.textContent = pad(s % 60);
-  ticking = true;
-  requestAnimationFrame(() => { ticking = false; setTimeout(tick, Math.max(0, (1000 - Date.now() % 1000)) | 0); });
+function SoftAurora({ speed = 0.5, blobs, base = "#07060d" }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    const cvs = ref.current, ctx = cvs.getContext("2d");
+    const DPR = Math.min(2, window.devicePixelRatio || 1);
+    const sp = blobs || [
+      { r: 0.62, hue: "#ff6fa8", ox: 0.28, oy: 0.34, ph: 0.0 },
+      { r: 0.70, hue: "#7b5cff", ox: 0.72, oy: 0.30, ph: 1.7 },
+      { r: 0.58, hue: "#39d8e8", ox: 0.50, oy: 0.74, ph: 3.1 },
+    ];
+    let W = 0, H = 0, raf = 0;
+    const resize = () => {
+      W = cvs.clientWidth; H = cvs.clientHeight;
+      cvs.width = W * DPR; cvs.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    const t0 = performance.now();
+    const draw = now => {
+      const t = (now - t0) * 0.001 * speed;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = base; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "screen";
+      const R = Math.max(W, H);
+      for (let i = 0; i < sp.length; i++) {
+        const b = sp[i];
+        /* 缓动轨迹：双色正弦叠加近似 3D Perlin 漂移 */
+        const x = (b.ox + 0.16 * Math.sin(t * 0.19 + b.ph) + 0.09 * Math.sin(t * 0.47 + b.ph * 1.7)) * W;
+        const y = (b.oy + 0.12 * Math.cos(t * 0.23 + b.ph) + 0.07 * Math.sin(t * 0.31 + b.ph * 2.3)) * H;
+        const rad = b.r * R * (0.92 + 0.10 * Math.sin(t * 0.36 + b.ph));
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+        g.addColorStop(0, b.hue + "55");
+        g.addColorStop(0.45, b.hue + "22");
+        g.addColorStop(1, b.hue + "00");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+      /* 细颗粒：打破渐变的"数字感" */
+      ctx.globalCompositeOperation = "overlay";
+      ctx.globalAlpha = 0.05;
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 60; i++) {
+        const gx = ((i * 137.51 + t * 9) % (W + 40)) - 20;
+        const gy = ((i * 89.3 + Math.sin(t + i) * 30) % (H + 40)) - 20;
+        ctx.fillRect(gx, gy, 1.4, 1.4);
+      }
+      ctx.globalAlpha = 1;
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
+  }, []);
+  return <canvas ref={ref} className="layer" />;
 }
 
 /* ============================================================
-   彩蛋：彩带 + 烟花
+   2) Backgrounds / Particles
+   星尘粒子：随机位置 · 缓漂 · 独立闪烁
+   Props: count · color · twinkle
    ============================================================ */
-const canvas = $("#fx");
-const ctx = canvas.getContext("2d");
-let particles = [];
-let raf = null;
-
-function resizeCanvas() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-}
-window.addEventListener("resize", resizeCanvas);
-resizeCanvas();
-
-const PALETTE = ["#f5d78e", "#ff6f91", "#ffe9bd", "#b8b3d0", "#e8657f", "#ffffff"];
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-
-function burst(count, origin) {
-  const ox = origin ? origin.x : window.innerWidth * (0.3 + Math.random() * 0.4);
-  const oy = origin ? origin.y : window.innerHeight * (0.25 + Math.random() * 0.3);
-  for (let i = 0; i < count; i++) {
-    const ang = Math.random() * Math.PI * 2;
-    const spd = 3 + Math.random() * 9;
-    particles.push({
-      x: ox, y: oy,
-      vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd - 4.5,
-      g: 0.17,
-      size: 3 + Math.random() * 5.5,
-      life: 1,
-      decay: 0.007 + Math.random() * 0.012,
-      color: pick(PALETTE),
-      shape: Math.random() < 0.55 ? "rect" : "circle",
-      rot: Math.random() * Math.PI,
-      vr: (Math.random() - 0.5) * 0.22
-    });
-  }
-  if (!raf) loop();
-}
-
-function loop() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  particles = particles.filter((p) => p.life > 0);
-  for (const p of particles) {
-    p.x += p.vx;
-    p.y += p.vy;
-    p.vy += p.g;
-    p.vx *= 0.988;
-    p.life -= p.decay;
-    p.rot += p.vr;
-    ctx.globalAlpha = Math.max(0, p.life);
-    ctx.fillStyle = p.color;
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.rot);
-    if (p.shape === "rect") ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.62);
-    else { ctx.beginPath(); ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-  }
-  if (particles.length > 0) raf = requestAnimationFrame(loop);
-  else { raf = null; ctx.clearRect(0, 0, canvas.width, canvas.height); }
-}
-
-function celebrate(times) {
-  if (reduced) return;
-  for (let i = 0; i < times; i++) {
-    setTimeout(() => burst(90), i * 190);
-  }
+function Particles({ count = 110, color = "#ffffff", twinkle = true }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    const cvs = ref.current, ctx = cvs.getContext("2d");
+    const DPR = Math.min(2, window.devicePixelRatio || 1);
+    let W = 0, H = 0, raf = 0, pts = [];
+    const resize = () => {
+      W = cvs.clientWidth; H = cvs.clientHeight;
+      cvs.width = W * DPR; cvs.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      pts = Array.from({ length: count }, () => ({
+        x: Math.random() * W, y: Math.random() * H,
+        r: rand(0.5, 2.0), vx: rand(-0.10, 0.10), vy: rand(-0.16, -0.03),
+        ph: rand(0, Math.PI * 2), sp: rand(0.6, 1.8), a0: rand(0.25, 0.9),
+      }));
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    const draw = now => {
+      ctx.clearRect(0, 0, W, H);
+      const t = now * 0.001;
+      for (const p of pts) {
+        p.x += p.vx; p.y += p.vy;
+        if (p.y < -6) { p.y = H + 6; p.x = Math.random() * W; }
+        if (p.x < -6) p.x = W + 6; if (p.x > W + 6) p.x = -6;
+        const tw = twinkle ? 0.5 + 0.5 * Math.sin(t * p.sp + p.ph) : 1;
+        const a = p.a0 * (0.45 + 0.55 * tw);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        if (p.r > 1.5) {
+          ctx.globalAlpha = a * 0.22;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3.4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
+  }, []);
+  return <canvas ref={ref} className="layer" />;
 }
 
 /* ============================================================
-   状态切换
+   3) Micro / Pulse Heart
+   脉动心形：心跳包络 + 双层辉光 + 涟漪
    ============================================================ */
-let revealed = false;
-function reveal() {
-  if (revealed) return;
-  revealed = true;
-
-  /* 信封开盖 + 心冒出（2D 安全动画） */
-  if (elFlap) {
-    elFlap.style.transition = "transform .9s cubic-bezier(.34,1.3,.5,1), opacity .9s ease";
-    elFlap.style.transform = "translateY(-42px) rotate(-9deg)";
-    elFlap.style.opacity = "0";
-  }
-  if (elHeart) {
-    elHeart.style.transition = "transform .9s cubic-bezier(.34,1.3,.5,1)";
-    elHeart.style.transform = "translateY(-34px) scale(1.55)";
-    elHeart.querySelector("path").style.transition = "opacity .5s ease";
-    elHeart.querySelector("path").style.opacity = "1";
-  }
-
-  celebrate(1);
-  if (typeof window.startHeartFlow === "function") {
-    window.startHeartFlow();
-    document.body.classList.add("heart-on");
-    $("#heartBg").classList.add("on");
-    $("#heartScrim").classList.add("on");
-  }
-
-  setTimeout(() => {
-    elWaiting.classList.add("hidden");
-    elReveal.classList.remove("hidden");
-    requestAnimationFrame(() => elReveal.classList.add("on"));
-    setTimeout(() => celebrate(2), 220);
-  }, reduced ? 150 : 1000);
-}
-
-/* ============================================================
-   有趣点 1：提前偷看
-   ============================================================ */
-let teaseIdx = 0;
-const teaseEl = $("#tease");
-$("#peekBtn").addEventListener("click", () => {
-  if (revealed) return;
-  teaseEl.textContent = CONFIG.teaseLines[teaseIdx % CONFIG.teaseLines.length];
-  teaseIdx++;
-  teaseEl.classList.add("show");
-  elEnvBox.classList.remove("wiggle");
-  void elEnvBox.offsetWidth;
-  elEnvBox.classList.add("wiggle");
-  burst(14, { x: window.innerWidth / 2, y: window.innerHeight * 0.55 });
-  clearTimeout(teaseEl._t);
-  teaseEl._t = setTimeout(() => teaseEl.classList.remove("show"), 2200);
-});
-
-/* ============================================================
-   有趣点 2：接受
-   ============================================================ */
-$("#acceptBtn").addEventListener("click", (e) => {
-  const btn = e.currentTarget;
-  btn.disabled = true;
-  btn.textContent = "收到啦 ❤";
-  elResult.classList.remove("hidden");
-  celebrate(7);
-  btn.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
-});
-
-/* ============================================================
-   有趣点 3：拒绝按钮会跑
-   ============================================================ */
-const rejectBtn = $("#rejectBtn");
-let dodged = 0;
-function dodge() {
-  if (rejectBtn.disabled) return;
-  dodged++;
-  const x = (Math.random() - 0.5) * (window.innerWidth < 600 ? 120 : 220);
-  const y = (Math.random() - 0.5) * (window.innerWidth < 600 ? 60 : 110);
-  rejectBtn.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
-  rejectBtn.textContent = CONFIG.rejectRunText;
-  burst(10, {
-    x: rejectBtn.getBoundingClientRect().x + rejectBtn.offsetWidth / 2,
-    y: rejectBtn.getBoundingClientRect().y
-  });
-}
-rejectBtn.addEventListener("mouseenter", dodge);
-rejectBtn.addEventListener("touchstart", (e) => { e.preventDefault(); dodge(); }, { passive: false });
-
-/* ============================================================
-   23:50 解锁后启动：粒子爱心光流（完整光丝 + 叠加发光 + 鼠标拨动）
-   ============================================================ */
-window.startHeartFlow = (function () {
-  let started = false;
-  return function start() {
-    if (started) return;
-    started = true;
-
-    const hCvs = $("#heartBg");
-    const hCtx = hCvs.getContext("2d", { alpha: false });
-    let W = 0, H = 0, DPR = 1, cx = 0, sy = 0, S = 1;
-    let strands = [], motes = [];
-    const mouse = { x: -9999, y: -9999, active: false, vx: 0, vy: 0 };
-    const U_MAX = 1.95, STEPS = 34;
-
-    function heart(t) {
-      const s = Math.sin(t);
-      return {
-        x: 16 * s * s * s,
-        y: -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t))
+function PulseHeart({ size = 120, color = "#ff6fa8", bpm = 66 }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    const cvs = ref.current, ctx = cvs.getContext("2d");
+    const DPR = Math.min(2, window.devicePixelRatio || 1);
+    const S = size;
+    cvs.width = S * DPR; cvs.height = S * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    let raf = 0; const t0 = performance.now();
+    /* 双峰 lub-dub 包络 */
+    const beat = t => {
+      const P = 60 / bpm, u = (t % P) / P;
+      const g = x => Math.exp(-Math.pow((u - x) / 0.075, 2));
+      return 0.62 * g(0.22) + g(0.46);
+    };
+    const draw = now => {
+      const t = (now - t0) * 0.001;
+      ctx.clearRect(0, 0, S, S);
+      const b = beat(t), k = 1 + 0.085 * b;
+      ctx.save(); ctx.translate(S / 2, S / 2 + 4); ctx.scale(k, k);
+      /* 外辉光 */
+      const hg = ctx.createRadialGradient(0, -6, 2, 0, -6, S * 0.52);
+      hg.addColorStop(0, color + "66"); hg.addColorStop(1, color + "00");
+      ctx.fillStyle = hg; ctx.fillRect(-S / 2, -S / 2, S, S);
+      /* 心形路径 */
+      const heart = () => {
+        ctx.beginPath();
+        const N = 90;
+        for (let i = 0; i <= N; i++) {
+          const th = (i / N) * Math.PI * 2;
+          const x = 16 * Math.pow(Math.sin(th), 3);
+          const y = -(13 * Math.cos(th) - 5 * Math.cos(2 * th) - 2 * Math.cos(3 * th) - Math.cos(4 * th));
+          const px = x * S * 0.0235, py = y * S * 0.0235;
+          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        ctx.closePath();
       };
-    }
-    function makeGlow(rgb) {
-      const size = 40, c = document.createElement("canvas");
-      c.width = c.height = size;
-      const g = c.getContext("2d"), r = size / 2;
-      const grad = g.createRadialGradient(r, r, 0, r, r, r);
-      grad.addColorStop(0, `rgba(${rgb},1)`);
-      grad.addColorStop(0.25, `rgba(${rgb},0.5)`);
-      grad.addColorStop(1, `rgba(${rgb},0)`);
-      g.fillStyle = grad; g.fillRect(0, 0, size, size);
-      return c;
-    }
-    const GLOW_WHITE = makeGlow("255,255,255");
-    const GLOW_COOL  = makeGlow("205,228,255");
-    const GLOW_WARM  = makeGlow("255,236,200");
+      const fg = ctx.createLinearGradient(0, -S * 0.26, 0, S * 0.3);
+      fg.addColorStop(0, "#ffd0e8"); fg.addColorStop(0.5, color); fg.addColorStop(1, "#8a4bff");
+      ctx.shadowColor = color; ctx.shadowBlur = 22 + 18 * b;
+      ctx.fillStyle = fg; heart(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(255,255,255,0.72)"; heart(); ctx.stroke();
+      /* 高光 */
+      ctx.fillStyle = "rgba(255,255,255,0.5)";
+      ctx.beginPath(); ctx.ellipse(-S * 0.09, -S * 0.075, S * 0.045, S * 0.028, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      /* 心跳涟漪 */
+      const ph = (t * bpm / 60) % 1;
+      ctx.globalAlpha = (1 - ph) * 0.35;
+      ctx.strokeStyle = color; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(S / 2, S / 2 + 4, S * 0.32 + ph * S * 0.24, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} style={{ width: size, height: size, display: "block" }} />;
+}
 
-    function resize() {
-      DPR = Math.min(window.devicePixelRatio || 1, 2);
-      W = window.innerWidth; H = window.innerHeight;
-      hCvs.width = Math.round(W * DPR); hCvs.height = Math.round(H * DPR);
-      hCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      cx = W / 2; sy = H * 0.86;
-      S = Math.min(H * 0.0195, W * 0.028);
+/* ============================================================
+   4) Text Animations / Particle Text
+   文字由漂移粒子聚合：字形采样 → 粒子目标点 → 汇聚入场
+   支持 clickBurst（点击迸发）与 pointerRepel（光标扰动）
+   Props 与默认值对齐官方文档
+   ============================================================ */
+function ParticleText({
+  text, color = "#e9dcff", highlightColor = "#ff8fc4",
+  intro = "gather", gatherDuration = 1600, stagger = 420, scatter = 180,
+  clickBurst = true, burstStrength = 1, pointerRepel = 40, repelRadius = 120,
+  idleDrift = 0.7, shape = "circle", highlightMode = "motion",
+  particleSize = 2.2, density = 4, glow = true,
+  fontSize = 190, fontWeight = 800, fontFamily = '"PingFang SC","Microsoft YaHei",sans-serif',
+}) {
+  const ref = React.useRef(null);
+  const api = React.useRef({ burst: null });
+  React.useEffect(() => {
+    const cvs = ref.current, ctx = cvs.getContext("2d");
+    const DPR = Math.min(2, window.devicePixelRatio || 1);
+    let W = cvs.clientWidth, H = cvs.clientHeight;
+    cvs.width = W * DPR; cvs.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    /* —— 字形采样：离屏画布取像素生成目标点 —— */
+    const tmp = document.createElement("canvas");
+    tmp.width = W; tmp.height = H;
+    const tc = tmp.getContext("2d");
+    tc.fillStyle = "#fff";
+    tc.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+    tc.textAlign = "center"; tc.textBaseline = "middle";
+    const fs = (() => {
+      /* 中文按宽度自适应，保证在画布内 */
+      tc.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+      const w = tc.measureText(text).width;
+      const s = Math.min(1, (W * 0.86) / w);
+      return Math.round(fontSize * s);
+    })();
+    tc.font = `${fontWeight} ${fs}px ${fontFamily}`;
+    tc.fillText(text, W / 2, H / 2);
+    const img = tc.getImageData(0, 0, W, H).data;
+    const targets = [];
+    for (let y = 0; y < H; y += density) {
+      for (let x = 0; x < W; x += density) {
+        if (img[(y * W + x) * 4 + 3] > 128) targets.push({ x, y });
+      }
     }
-    function makeStrand() {
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const fullHeart = Math.random() < 0.34;
-      const tExit = fullHeart
-        ? Math.PI * (0.005 + Math.random() * 0.06)
-        : Math.PI * (0.10 + Math.pow(Math.random(), 1.2) * 0.58);
+
+    const particles = targets.map((p, i) => {
+      const ang = rand(0, Math.PI * 2), d = rand(0.35, 1) * scatter;
       return {
-        side, tExit, exitRatio: tExit / Math.PI,
-        r: 0.36 + Math.pow(Math.random(), 0.72) * 0.86,
-        phase: Math.random() * Math.PI * 2,
-        waveSpeed: 0.55 + Math.random() * 0.9,
-        ampBase: Math.min(H * 0.036, 30) * (0.45 + Math.random() * 1.15),
-        alpha: 0.05 + Math.random() * 0.125,
-        thick: 0.35 + Math.random() * 0.75,
-        warm: Math.random() < 0.12,
-        spark: Math.random() < 0.55 ? {
-          off: Math.random(), spd: 0.00016 + Math.random() * 0.00022,
-          size: 1.5 + Math.random() * 2.8, warm: Math.random() < 0.16
-        } : null
+        tx: p.x, ty: p.y,
+        sx: p.x + Math.cos(ang) * d, sy: p.y + Math.sin(ang) * d,
+        x: p.x + Math.cos(ang) * d, y: p.y + Math.sin(ang) * d,
+        delay: (i / targets.length) * stagger,
+        vx: 0, vy: 0, off: 0, oy: 0,
+        dp: rand(0, Math.PI * 2), dsp: rand(0.4, 1.1),
+        size: particleSize * rand(0.85, 1.25),
       };
-    }
-    function makeMote() {
-      return {
-        t: Math.random() * Math.PI * 2,
-        rad: Math.sqrt(Math.random()) * 0.95,
-        phase: Math.random() * Math.PI * 2,
-        spd: 0.003 + Math.random() * 0.006,
-        size: 1.4 + Math.random() * 3.2,
-        warm: Math.random() < 0.16
-      };
-    }
-    function init() {
-      const mobile = W < 640;
-      strands = Array.from({ length: mobile ? 110 : 220 }, makeStrand);
-      motes = Array.from({ length: mobile ? 75 : 170 }, makeMote);
-    }
-    resize(); init();
-    let lastW = W, lastH = H;
-    window.addEventListener("resize", () => {
-      resize();
-      if (Math.abs(W - lastW) > 80 || Math.abs(H - lastH) > 80) { init(); lastW = W; lastH = H; }
     });
 
-    function strandPoint(s, u, time) {
-      const u1 = Math.min(u, 1);
-      const t = Math.PI - u1 * (Math.PI - s.tExit);
-      const h = heart(t);
-      const ph = s.phase - time * 0.0011 * s.waveSpeed;
-      const w1 = Math.pow(u1, 1.5) * s.ampBase;
-      let x = cx + s.side * (h.x * S * s.r * 1.24 + Math.sin(u * 6.2 + ph) * w1);
-      let y = sy + (h.y - 17) * S * s.r + Math.cos(u * 4.6 + ph * 1.2) * w1 * 0.36;
-      if (u > 1) {
-        const v = u - 1;
-        const span = W * (0.30 + s.exitRatio * 0.44) * (0.72 + s.r * 0.28);
-        const drop = H * (0.06 + (1 - s.exitRatio) * 0.30);
-        x += s.side * (v * span) + Math.sin(v * 8.2 + ph) * s.ampBase * v * 1.7;
-        y += v * v * drop + Math.sin(v * 10.5 + ph * 0.8) * s.ampBase * v * 1.15
-           + Math.cos(v * 5.8 + ph * 1.15) * s.ampBase * v * 0.5;
+    const mouse = { x: -1e4, y: -1e4 };
+    const onMove = e => {
+      const r = cvs.getBoundingClientRect();
+      mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+    };
+    const onClick = e => {
+      if (!clickBurst) return;
+      const r = cvs.getBoundingClientRect();
+      api.current.burst = { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() };
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("click", onClick);
+
+    const t0 = performance.now();
+    let raf = 0, last = t0;
+    const draw = now => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const el = now - t0, t = now * 0.001;
+      ctx.clearRect(0, 0, W, H);
+      /* 扫描线：粒子聚合时的一道微光 */
+      const sweep = clamp(el / gatherDuration, 0, 1);
+      if (sweep < 1) {
+        const sy = lerp(H, 0, easeOutCubic(sweep));
+        const lg = ctx.createLinearGradient(0, sy - 30, 0, sy + 30);
+        lg.addColorStop(0, highlightColor + "00");
+        lg.addColorStop(0.5, highlightColor + "33");
+        lg.addColorStop(1, highlightColor + "00");
+        ctx.fillStyle = lg; ctx.fillRect(0, sy - 30, W, 60);
       }
-      if (mouse.active) {
-        const dx = x - mouse.x, dy = y - mouse.y, d2 = dx*dx + dy*dy, R = 165;
-        if (d2 < R*R && d2 > 0.01) {
-          const d = Math.sqrt(d2), f = Math.pow(1 - d / R, 2) * 46;
-          x += (dx / d) * f + mouse.vx * 0.25;
-          y += (dy / d) * f + mouse.vy * 0.25;
+      ctx.globalCompositeOperation = "lighter";
+      for (const p of particles) {
+        /* 1) 入场汇聚 */
+        const u = clamp((el - p.delay) / gatherDuration, 0, 1);
+        const e = easeOutCubic(u);
+        let bx = lerp(p.sx, p.tx, e), by = lerp(p.sy, p.ty, e);
+        /* 2) 静息漂移 */
+        const settle = u >= 1 ? 1 : 0;
+        bx += Math.sin(t * p.dsp + p.dp) * idleDrift * settle;
+        by += Math.cos(t * p.dsp * 0.86 + p.dp) * idleDrift * settle;
+        /* 3) 光标扰动 */
+        const dxm = bx - mouse.x, dym = by - mouse.y;
+        const distm = Math.hypot(dxm, dym);
+        if (distm < repelRadius) {
+          const f = (1 - distm / repelRadius) * pointerRepel * 0.02;
+          p.vx += (dxm / (distm || 1)) * f;
+          p.vy += (dym / (distm || 1)) * f;
+        }
+        /* 4) 点击迸发 */
+        if (api.current.burst) {
+          const bAge = (now - api.current.burst.t) / 1000;
+          if (bAge > 0.5) api.current.burst = null;
+          else {
+            const dxb = bx - api.current.burst.x, dyb = by - api.current.burst.y;
+            const db = Math.hypot(dxb, dyb);
+            if (db < 160) {
+              const s = (1 - db / 160) * 320 * burstStrength;
+              p.vx += (dxb / (db || 1)) * s * dt * 6;
+              p.vy += (dyb / (db || 1)) * s * dt * 6;
+            }
+          }
+        }
+        /* 5) 弹簧回位 + 阻尼 */
+        p.vx *= 0.86; p.vy *= 0.86;
+        p.off = lerp(p.off, 0, 0.08);
+        bx += p.vx; by += p.vy;
+
+        /* 距目标越远越亮；静息态按 x 位置做 rest→highlight 渐变（highlightMode="gradient"） */
+        const disp = clamp(Math.hypot(bx - p.tx, by - p.ty) / 60, 0, 1);
+        const gx = clamp(bx / W, 0, 1);
+        const rest = highlightMode === "gradient" ? mix(color, highlightColor, gx * 0.72) : color;
+        const a = 0.72 + 0.28 * disp + 0.1 * (1 - e);
+        if ((disp > 0.45 || highlightMode === "gradient") && glow) {
+          ctx.shadowColor = highlightColor; ctx.shadowBlur = disp > 0.45 ? 9 : 5;
+        } else ctx.shadowBlur = 0;
+        ctx.fillStyle = disp > 0.45 ? highlightColor : rest;
+        ctx.globalAlpha = Math.min(1, a);
+        if (shape === "circle") {
+          ctx.beginPath(); ctx.arc(bx, by, p.size, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillRect(bx - p.size, by - p.size, p.size * 2, p.size * 2);
         }
       }
-      return { x, y };
-    }
+      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("click", onClick);
+    };
+  }, []);
+  return <canvas ref={ref} style={{ width: "100%", height: "100%", display: "block" }} />;
+}
 
-    function setMouse(x, y) {
-      mouse.vx = mouse.active ? Math.max(-30, Math.min(30, (x - mouse.x) * 0.45)) : 0;
-      mouse.vy = mouse.active ? Math.max(-30, Math.min(30, (y - mouse.y) * 0.45)) : 0;
-      mouse.x = x; mouse.y = y; mouse.active = true;
-    }
-    window.addEventListener("mousemove", (e) => setMouse(e.clientX, e.clientY), { passive: true });
-    window.addEventListener("touchmove", (e) => {
-      if (e.touches[0]) setMouse(e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
-    window.addEventListener("mouseout", () => { mouse.active = false; });
-    window.addEventListener("touchend", () => { mouse.active = false; }, { passive: true });
+/* ============================================================
+   5) Text Animations / Count Up
+   数字滚动递增（支持缓出与千分位）
+   ============================================================ */
+function CountUp({ to = 100, duration = 2000, delay = 200, suffix = "", format = false }) {
+  const [v, setV] = React.useState(0);
+  React.useEffect(() => {
+    let raf = 0; const t0 = performance.now() + delay;
+    const tick = now => {
+      const u = clamp((now - t0) / duration, 0, 1);
+      setV(Math.round(easeOutCubic(u) * to));
+      if (u < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  const shown = format ? v.toLocaleString("en-US") : String(v);
+  return <span>{shown}{suffix}</span>;
+}
 
-    function frame(time) {
-      hCtx.globalCompositeOperation = "source-over";
-      hCtx.fillStyle = "#05060c";
-      hCtx.fillRect(0, 0, W, H);
-      hCtx.globalCompositeOperation = "lighter";
-      hCtx.lineCap = "round";
-      hCtx.lineJoin = "round";
+/* ============================================================
+   6) Text Animations / Shiny Text
+   高光扫过的闪光文字
+   ============================================================ */
+function ShinyText({ text, speed = 6, className }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    const el = ref.current;
+    el.animate(
+      [{ backgroundPosition: "-140% 0" }, { backgroundPosition: "240% 0" }],
+      { duration: speed * 1000, iterations: Infinity, easing: "linear" }
+    );
+  }, []);
+  return (
+    <span ref={ref} className={className} style={{
+      backgroundImage: "linear-gradient(100deg, rgba(236,228,255,0.62) 0%, rgba(236,228,255,0.62) 38%, #ffffff 48%, #ffd9ef 50%, #ffffff 52%, rgba(236,228,255,0.62) 62%, rgba(236,228,255,0.62) 100%)",
+      backgroundSize: "220% 100%", backgroundPosition: "-140% 0",
+      WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent",
+      letterSpacing: "0.16em", display: "inline-block",
+    }}>{text}</span>
+  );
+}
 
-      for (let i = 0; i < strands.length; i++) {
-        const s = strands[i];
-        hCtx.beginPath();
-        for (let k = 0; k <= STEPS; k++) {
-          const p = strandPoint(s, (k / STEPS) * U_MAX, time);
-          if (k === 0) hCtx.moveTo(p.x, p.y); else hCtx.lineTo(p.x, p.y);
-        }
-        hCtx.strokeStyle = s.warm ? `rgba(255,238,212,${s.alpha})` : `rgba(225,238,255,${s.alpha})`;
-        hCtx.lineWidth = s.thick;
-        hCtx.stroke();
-        if (s.spark) {
-          const sp = s.spark;
-          const u = ((time * sp.spd + sp.off) % 1) * U_MAX;
-          const p = strandPoint(s, u, time);
-          const fade = Math.sin((u / U_MAX) * Math.PI);
-          const sz = sp.size * 6 * (0.4 + 0.6 * fade);
-          hCtx.globalAlpha = 0.55 * fade;
-          hCtx.drawImage(sp.warm ? GLOW_WARM : GLOW_WHITE, p.x - sz/2, p.y - sz/2, sz, sz);
-          hCtx.globalAlpha = 1;
-        }
+/* ============================================================
+   7) Animations / Fade Content
+   内容淡入 + 微上移，按延时依次出场
+   ============================================================ */
+function FadeContent({ children, delay = 0, duration = 1.1, y = 26 }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    const el = ref.current;
+    el.style.opacity = 0;
+    el.style.transform = `translateY(${y}px)`;
+    el.style.transition = `opacity ${duration}s cubic-bezier(0.22,1,0.36,1) ${delay}s, transform ${duration}s cubic-bezier(0.22,1,0.36,1) ${delay}s`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.style.opacity = 1; el.style.transform = "translateY(0)";
+    }));
+  }, []);
+  return <div ref={ref} style={{ willChange: "opacity,transform" }}>{children}</div>;
+}
+
+/* ============================================================
+   8) Animations / Click Spark
+   点击迸发火花：径向散射粒子 + 拖尾 + 重力
+   ============================================================ */
+function useClickSpark(hostId, { count = 26, colors = ["#ff9ecb", "#c9a4ff", "#9ee6ff", "#ffffff"], power = 1 }) {
+  React.useEffect(() => {
+    const host = document.getElementById(hostId);
+    if (!host) return;
+    let sparks = [], raf = 0;
+    const cvs = document.createElement("canvas");
+    cvs.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
+    host.appendChild(cvs);
+    const ctx = cvs.getContext("2d");
+    const DPR = Math.min(2, window.devicePixelRatio || 1);
+    const fit = () => {
+      cvs.width = host.clientWidth * DPR; cvs.height = host.clientHeight * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    };
+    fit(); window.addEventListener("resize", fit);
+    const loop = () => {
+      const W = host.clientWidth, H = host.clientHeight;
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "lighter";
+      sparks = sparks.filter(s => s.life > 0);
+      for (const s of sparks) {
+        s.life -= s.decay;
+        s.vy += 0.055;                 /* 重力 */
+        s.vx *= 0.975; s.vy *= 0.975;
+        s.x += s.vx; s.y += s.vy;
+        const a = clamp(s.life / s.max, 0, 1);
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = s.col; ctx.lineWidth = s.w;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x - s.vx * 2.6, s.y - s.vy * 2.6);   /* 拖尾 */
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.w * 0.7, 0, Math.PI * 2); ctx.fill();
       }
-      for (let i = 0; i < motes.length; i++) {
-        const m = motes[i];
-        m.t += m.spd;
-        const h = heart(m.t);
-        const x = cx + h.x * S * m.rad + Math.sin(time * 0.0017 + m.phase) * 3.5;
-        const y = sy + (h.y - 17) * S * m.rad + Math.cos(time * 0.0013 + m.phase) * 3.5;
-        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 0.004 + m.phase * 3));
-        const sz = m.size * 5.2 * tw;
-        hCtx.globalAlpha = 0.26 * tw;
-        hCtx.drawImage(m.warm ? GLOW_WARM : (m.rad < 0.6 ? GLOW_WHITE : GLOW_COOL), x - sz/2, y - sz/2, sz, sz);
-        hCtx.globalAlpha = 1;
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    const onClick = e => {
+      const r = host.getBoundingClientRect();
+      const cx = e.clientX - r.left, cy = e.clientY - r.top;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + rand(-0.2, 0.2);
+        const sp = rand(2.4, 9.5) * power;
+        sparks.push({
+          x: cx, y: cy,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.2,
+          w: rand(1.1, 2.6), col: colors[i % colors.length],
+          life: 1, max: 1, decay: rand(0.012, 0.028),
+        });
       }
-      const coreR = S * 19;
-      const core = hCtx.createRadialGradient(cx, sy - 11*S, 0, cx, sy - 11*S, coreR);
-      core.addColorStop(0, "rgba(225,238,255,0.10)");
-      core.addColorStop(0.5, "rgba(205,228,255,0.032)");
-      core.addColorStop(1, "rgba(5,6,12,0)");
-      hCtx.fillStyle = core;
-      hCtx.fillRect(cx - coreR, sy - 11*S - coreR, coreR*2, coreR*2);
+    };
+    window.addEventListener("click", onClick);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("click", onClick);
+      cvs.remove();
+    };
+  }, []);
+}
 
-      const R = Math.min(W * 0.13, 130);
-      const bloom = hCtx.createRadialGradient(cx, sy, 0, cx, sy, R);
-      bloom.addColorStop(0, "rgba(255,255,255,0.92)");
-      bloom.addColorStop(0.12, "rgba(235,244,255,0.48)");
-      bloom.addColorStop(0.45, "rgba(185,212,255,0.11)");
-      bloom.addColorStop(1, "rgba(5,6,12,0)");
-      hCtx.fillStyle = bloom;
-      hCtx.fillRect(cx - R, sy - R, R*2, R*2);
+/* ============================================================
+   9) 转场：点击心形 → 溶解到 3D 蝴蝶爱心动画（iframe）
+   ============================================================ */
+function EnterOverlay({ enabled }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    if (!enabled) return;
+    const ov = document.getElementById("enter-overlay");
+    const frame = document.getElementById("enter-frame");
+    const back = document.getElementById("back-btn");
+    /* 3D 动画路径：线上 docs/ 用英文文件名；本地根目录是中文名 */
+    frame.src = "3d-butterfly-heart.html";
+    frame.addEventListener("error", function onFail() {
+      if (frame.getAttribute("src") !== "3D蝴蝶爱心.html") frame.src = "3D蝴蝶爱心.html";
+    });
+    /* 同步加类：强制 reflow 保证过渡生效，且不依赖 rAF（后台标签页 rAF 会被节流） */
+    ov.getBoundingClientRect();
+    ov.classList.add("is-in");
+    back.getBoundingClientRect();
+    back.classList.add("is-in");
+    document.body.style.overflow = "hidden";
+    const onBack = () => {
+      back.classList.remove("is-in");
+      ov.classList.remove("is-in");
+      document.body.style.overflow = "";
+      setTimeout(() => { frame.src = ""; }, 650);
+    };
+    back.addEventListener("click", onBack);
+    return () => { back.removeEventListener("click", onBack); document.body.style.overflow = ""; };
+  }, [enabled]);
+  return null;
+}
 
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
+/* ============================================================
+   页面组合
+   ============================================================ */
+function App() {
+  useClickSpark("spark-layer", { count: 30, power: 1.1 });
+  /* ?autoenter=1 直达 3D 爱心动画（分享直达用） */
+  const [entered, setEntered] = React.useState(() =>
+    new URLSearchParams(location.search).get("autoenter") === "1"
+  );
+  /* 在一起的天数（按 CONFIG.daysBaseDate 计算，配合 CountUp 滚动） */
+  const days = Math.max(1, Math.floor((Date.now() - new Date(CONFIG.daysBaseDate).getTime()) / 86400000));
+  const heartRef = React.useRef(null);
+  const onHeartClick = e => {
+    if (entered) return;
+    const el = heartRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (Math.hypot(e.clientX - cx, e.clientY - cy) < 88) setEntered(true);
   };
-})();
+  return (
+    <>
+      <SoftAurora speed={0.55} />
+      <Particles count={120} twinkle color="#ffe1f2" />
+      <div className="vignette" />
+      <div className="stage">
+        <FadeContent delay={0.15}>
+          <div className="eyebrow">A LETTER TO YOU</div>
+        </FadeContent>
+        <FadeContent delay={0.35}>
+          <div className="heart-wrap heart-zone" ref={heartRef} onClick={onHeartClick}>
+            <PulseHeart size={128} bpm={66} />
+          </div>
+        </FadeContent>
+        <FadeContent delay={0.55}>
+          <div className="ptext-wrap"><ParticleText text={CONFIG.text} highlightColor={CONFIG.highlight} highlightMode="gradient" density={5} particleSize={2.6} /></div>
+        </FadeContent>
+        <FadeContent delay={1.15}>
+          <div className="sub">愿余生皆是你　·　此心，只对你跳动</div>
+        </FadeContent>
+        <FadeContent delay={1.4}>
+          <div className="counter-row">
+            <span className="counter-num"><CountUp to={days} duration={2400} delay={1400} format /></span>
+            <span className="counter-label">天，心动依旧</span>
+          </div>
+        </FadeContent>
+        <FadeContent delay={1.8}>
+          <div className="sign"><ShinyText text={CONFIG.sign} speed={5.2} /></div>
+        </FadeContent>
+        <FadeContent delay={2.1}>
+          <div className="foot">{CONFIG.foot}</div>
+        </FadeContent>
+        <FadeContent delay={2.3}>
+          <div className="heart-tip">点击心形 · 进入爱心动画</div>
+        </FadeContent>
+      </div>
+      <EnterOverlay enabled={entered} />
+    </>
+  );
+}
 
-/* 倒计时启动（放在所有模块注册之后；预览模式直接揭示） */
-if (previewMode) reveal();
-else tick();
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
 </script>
 </body>
 </html>

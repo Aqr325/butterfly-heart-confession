@@ -7,7 +7,7 @@
 仓库根路径即主交付动画，打开即可播放：
 
 - **主交付（纯代码版）**：<https://aqr325.github.io/butterfly-heart-confession/>
-- **跨年表白页**：<https://aqr325.github.io/butterfly-heart-confession/year-end-confession.html>
+- **表白页（reactbits.dev 组件组合）**：<https://aqr325.github.io/butterfly-heart-confession/year-end-confession.html>
 - **粒子爱心（早期版）**：<https://aqr325.github.io/butterfly-heart-confession/particle-heart.html>
 
 > 部署：GitHub Pages 从 `main` 分支 `/docs` 目录发布。`docs/index.html` 即主交付动画本体（根路径直达），另有英文名副本与其余两个作品页。
@@ -17,7 +17,7 @@
 | 本地文件 | 线上路径（`docs/`） | 大小 | 说明 |
 |---|---|---|---|
 | `3D蝴蝶爱心.html` | `index.html`（根路径直达） | 72KB | **主交付**。纯代码版 3D 蝴蝶爱心：心跳脉动、开场双股蝶流、水晶棱面、冰晶蝴蝶、底部放射光丝+发光珠串、光帘与纵深尘埃、水面波纹倒影。带交互：点击推涟漪+光丝脉冲+心形弹跳、长按扭转星轨。`?t=10` 可定格某一帧；`CONFIG.text` 可改文案。 |
-| `跨年告白.html` | `year-end-confession.html` | 32KB | 跨年 23:50 表白页：星空 + 倒计时 + 漂浮信封，到点解锁告白卡（含趣味交互：偷看调侃、拒绝按钮会跑）。 |
+| `告白页-ReactBits.html` | `year-end-confession.html` | 30KB | **表白页**（reactbits.dev 组件组合版）：Soft Aurora 极光背景 + 星尘粒子 + 粒子文字「我爱你」（粉紫渐变）+ 脉动心形 + 数字滚动 + 闪光文字，共 8 个组件；点击心形溶解转场进入 3D 蝴蝶爱心动画，`?autoenter=1` 可直达动画。移动光标扰动粒子、点击迸发火花。 |
 | `粒子爱心.html` | `particle-heart.html` | 12KB | 早期 2D 光流版（探索阶段的中间产物，非最终形态，保留参考）。 |
 
 > 本地 `docs/` 目录为 Pages 发布副本；根目录同名文件为本地开发源。改动源文件后同步到 `docs/` 再推送即可更新线上。
