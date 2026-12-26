@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>蝴蝶爱心 · 跨年表白动画</title>
+<meta name="description" content="纯前端 Canvas 2D 程序化渲染的 3D 蝴蝶爱心演出与跨年表白页 — 零依赖。" />
+<style>
+  :root {
+    --bg: #06070d;
+    --card: #0d1019;
+    --line: rgba(255,255,255,0.08);
+    --txt: #e8eaf2;
+    --sub: #9aa1b5;
+    --accent: #ff8ec0;
+    --accent2: #8ec8ff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: var(--bg); color: var(--txt); font-family: "PingFang SC","Microsoft YaHei",-apple-system,sans-serif; }
+  body { min-height: 100vh; padding: 48px 20px 80px; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  .hero { text-align: center; margin-bottom: 40px; }
+  .hero h1 { font-size: 40px; font-weight: 800; letter-spacing: 1px;
+    background: linear-gradient(120deg,var(--accent),#ffd0e8 45%,var(--accent2));
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero p { margin-top: 12px; color: var(--sub); font-size: 15px; line-height: 1.7; }
+  .hero .meta { display: inline-block; margin-top: 16px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--sub); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(300px,1fr)); gap: 22px; }
+  .card { position: relative; display: block; text-decoration: none; color: inherit;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+    transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+  .card:hover { transform: translateY(-6px); border-color: rgba(255,142,192,.5); box-shadow: 0 18px 44px rgba(0,0,0,.5); }
+  .thumb { position: relative; aspect-ratio: 16/9; background: radial-gradient(120% 120% at 50% 30%, #2a1428 0%, #0a0c14 70%); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .thumb::before { content: ""; position: absolute; inset: 0; background:
+    radial-gradient(45% 55% at 50% 62%, rgba(255,120,180,.35), transparent 70%),
+    radial-gradient(30% 40% at 40% 40%, rgba(150,200,255,.22), transparent 70%); }
+  .thumb svg { position: relative; width: 58%; height: auto; }
+  .badge { position: absolute; top: 12px; left: 12px; z-index: 2; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .5px; }
+  .badge.primary { background: linear-gradient(90deg,#ff8ec0,#ffb0d6); color: #2b0a1a; }
+  .badge.soft { background: rgba(255,255,255,.14); color: #fff; backdrop-filter: blur(6px); }
+  .body { padding: 16px 18px 18px; }
+  .body h2 { font-size: 17px; font-weight: 700; }
+  .body p { margin-top: 7px; font-size: 13px; color: var(--sub); line-height: 1.65; }
+  .body .row { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
+  .size { font-size: 11px; color: var(--sub); background: rgba(255,255,255,.06); padding: 3px 8px; border-radius: 6px; }
+  .go { margin-left: auto; font-size: 13px; color: var(--accent); font-weight: 600; }
+  .foot { margin-top: 48px; text-align: center; color: var(--sub); font-size: 12.5px; line-height: 1.8; }
+  .foot a { color: var(--accent2); text-decoration: none; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <h1>蝴蝶爱心 · 跨年表白</h1>
+      <p>纯前端 Canvas 2D 程序化渲染的 3D 蝴蝶爱心演出与跨年表白页，<br>零依赖、无素材，双击即可打开。</p>
+      <span class="meta">GitHub Pages · 在线预览</span>
+    </header>
+
+    <main class="grid">
+      <!-- 主交付 -->
+      <a class="card" href="3d-butterfly-heart.html">
+        <div class="thumb">
+          <span class="badge primary">★ 主交付</span>
+          <svg viewBox="0 0 200 190">
+            <path d="M100 178 C40 140 12 104 12 66 C12 36 36 16 62 16 C82 16 96 30 100 46 C104 30 118 16 138 16 C164 16 188 36 188 66 C188 104 160 140 100 178 Z"
+              fill="none" stroke="rgba(255,150,200,.85)" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M100 178 C40 140 12 104 12 66 C12 36 36 16 62 16 C82 16 96 30 100 46 C104 30 118 16 138 16 C164 16 188 36 188 66 C188 104 160 140 100 178 Z"
+              fill="url(#hgrad)" opacity=".55"/>
+            <ellipse cx="100" cy="88" rx="78" ry="26" fill="none" stroke="rgba(255,220,244,.5)" stroke-width="1.6" transform="rotate(-18 100 88)"/>
+            <ellipse cx="100" cy="92" rx="86" ry="24" fill="none" stroke="rgba(170,220,255,.45)" stroke-width="1.4" transform="rotate(16 100 92)"/>
+            <defs>
+              <linearGradient id="hgrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="rgba(255,120,190,.6)"/><stop offset="1" stop-color="rgba(120,180,255,.25)"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="body">
+          <h2>3D 蝴蝶爱心（纯代码版）</h2>
+          <p>心跳脉动、开场双股蝶流、水晶棱面、冰晶蝴蝶、放射光丝+珠串、光帘尘埃、水面倒影。带交互：点击推涟漪/光丝脉冲、长按扭转星轨。</p>
+          <div class="row"><span class="size">72 KB</span><span class="go">立即体验 →</span></div>
+        </div>
+      </a>
+
+      <!-- 像素级 1:1 -->
+      <a class="card" href="3d-butterfly-heart-1to1.html">
+        <div class="thumb">
+          <span class="badge soft">像素级 1:1</span>
+          <svg viewBox="0 0 200 190">
+            <path d="M100 178 C40 140 12 104 12 66 C12 36 36 16 62 16 C82 16 96 30 100 46 C104 30 118 16 138 16 C164 16 188 36 188 66 C188 104 160 140 100 178 Z"
+              fill="none" stroke="rgba(255,190,220,.9)" stroke-width="3"/>
+            <circle cx="58" cy="52" r="5" fill="#ffb0d6"/><circle cx="142" cy="52" r="5" fill="#ffb0d6"/>
+            <circle cx="36" cy="86" r="4" fill="#9ec8ff"/><circle cx="164" cy="86" r="4" fill="#9ec8ff"/>
+            <circle cx="100" cy="120" r="6" fill="#fff"/><circle cx="72" cy="120" r="4" fill="#ffd0e8"/><circle cx="128" cy="120" r="4" fill="#ffd0e8"/>
+          </svg>
+        </div>
+        <div class="body">
+          <h2>3D 蝴蝶爱心（像素级 1:1）</h2>
+          <p>原片重编码后 base64 内联成单文件，与原视频逐帧 PSNR 38–40dB。想看原片级质感就用这版。</p>
+          <div class="row"><span class="size">11.5 MB</span><span class="go">立即体验 →</span></div>
+        </div>
+      </a>
+
+      <!-- 跨年告白 -->
+      <a class="card" href="year-end-confession.html">
+        <div class="thumb">
+          <span class="badge soft">互动表白</span>
+          <svg viewBox="0 0 200 190">
+            <rect x="40" y="56" width="120" height="80" rx="8" fill="rgba(255,255,255,.06)" stroke="rgba(255,170,210,.7)" stroke-width="2"/>
+            <path d="M40 64 L100 110 L160 64" fill="none" stroke="rgba(255,170,210,.7)" stroke-width="2"/>
+            <circle cx="100" cy="42" r="16" fill="rgba(255,140,190,.18)" stroke="#ff9cc8" stroke-width="2"/>
+            <text x="100" y="48" text-anchor="middle" font-size="18" fill="#ffb8d8">23:50</text>
+          </svg>
+        </div>
+        <div class="body">
+          <h2>跨年 23:50 表白页</h2>
+          <p>星空 + 倒计时 + 漂浮信封，到点解锁告白卡。趣味交互：偷看调侃、拒绝按钮会跑。</p>
+          <div class="row"><span class="size">32 KB</span><span class="go">立即体验 →</span></div>
+        </div>
+      </a>
+
+      <!-- 早期探索 -->
+      <a class="card" href="particle-heart.html">
+        <div class="thumb">
+          <span class="badge soft">早期版本</span>
+          <svg viewBox="0 0 200 190">
+            <circle cx="70" cy="72" r="6" fill="#ff9cc8"/><circle cx="130" cy="72" r="6" fill="#ff9cc8"/>
+            <circle cx="100" cy="120" r="7" fill="#ffc2de"/><circle cx="56" cy="100" r="5" fill="#9ec8ff"/>
+            <circle cx="144" cy="100" r="5" fill="#9ec8ff"/><circle cx="88" cy="96" r="4" fill="#fff"/>
+            <circle cx="112" cy="96" r="4" fill="#fff"/>
+          </svg>
+        </div>
+        <div class="body">
+          <h2>粒子爱心（2D 光流版）</h2>
+          <p>探索阶段的中间产物，非最终形态，保留作为参考对照。</p>
+          <div class="row"><span class="size">9 KB</span><span class="go">查看 →</span></div>
+        </div>
+      </a>
+    </main>
+
+    <footer class="foot">
+      <p>纯前端 · 零依赖 · 双击即用　|　源码仓库：
+        <a href="https://github.com/Aqr325/butterfly-heart-confession" target="_blank" rel="noopener">Aqr325/butterfly-heart-confession</a>
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

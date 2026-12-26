@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>粒子爱心 · 光流</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #05060c; }
+  #heartCanvas {
+    display: block; width: 100vw; height: 100vh;
+    touch-action: none; cursor: crosshair;
+  }
+  .hint {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+    font: 400 12px/1 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    letter-spacing: .22em; color: rgba(226,236,255,.42);
+    pointer-events: none; white-space: nowrap; transition: opacity 1.2s ease; z-index: 2;
+  }
+  .hint.gone { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="heartCanvas" aria-label="粒子爱心光流动画"></canvas>
+<p class="hint" id="hint">移动鼠标 / 触摸，拨动光流</p>
+
+<script>
+/* ============================================================
+   粒子爱心光流 —— Canvas 复刻（完整光丝 + 叠加发光 + 游走光点）
+   ============================================================ */
+const cvs = document.getElementById("heartCanvas");
+const ctx = cvs.getContext("2d", { alpha: false });
+const hint = document.getElementById("hint");
+
+let W = 0, H = 0, DPR = 1, cx = 0, sy = 0, S = 1;
+let strands = [];
+let motes = [];
+let mouse = { x: -9999, y: -9999, active: false, vx: 0, vy: 0 };
+
+/* 心形参数曲线（数学坐标 y 向上为正；t=π 为底部尖端，t=0 为顶部凹口） */
+function heart(t) {
+  const s = Math.sin(t);
+  return {
+    x: 16 * s * s * s,
+    y: -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t))
+  };
+}
+
+/* 预渲染柔光贴图 */
+function makeGlow(rgb) {
+  const size = 40, c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d"), r = size / 2;
+  const grad = g.createRadialGradient(r, r, 0, r, r, r);
+  grad.addColorStop(0, `rgba(${rgb},1)`);
+  grad.addColorStop(0.25, `rgba(${rgb},0.5)`);
+  grad.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = grad; g.fillRect(0, 0, size, size);
+  return c;
+}
+const GLOW_WHITE = makeGlow("255,255,255");
+const GLOW_COOL  = makeGlow("205,228,255");
+const GLOW_WARM  = makeGlow("255,236,200");
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cx = W / 2;
+  sy = H * 0.80;
+  S = Math.min(H * 0.0195, W * 0.028);
+}
+window.addEventListener("resize", resize);
+resize();
+
+const U_MAX = 1.95;
+
+function makeStrand() {
+  const side = Math.random() < 0.5 ? -1 : 1;
+  // 约 1/3 光丝抵达顶部凹口闭合心形，其余从心形侧翼甩出成长尾
+  const fullHeart = Math.random() < 0.34;
+  const tExit = fullHeart
+    ? Math.PI * (0.005 + Math.random() * 0.06)
+    : Math.PI * (0.10 + Math.pow(Math.random(), 1.2) * 0.58);
+  return {
+    side,
+    r: 0.36 + Math.pow(Math.random(), 0.72) * 0.86,   // 从心形内部一直铺到外缘
+    tExit,
+    exitRatio: tExit / Math.PI,
+    phase: Math.random() * Math.PI * 2,
+    waveSpeed: 0.55 + Math.random() * 0.9,
+    ampBase: Math.min(H * 0.036, 30) * (0.45 + Math.random() * 1.15),
+    alpha: 0.05 + Math.random() * 0.125,
+    thick: 0.35 + Math.random() * 0.75,
+    warm: Math.random() < 0.12,
+    sparks: Math.random() < 0.55 ? [{
+      off: Math.random(),
+      spd: 0.00016 + Math.random() * 0.00022,
+      size: 1.5 + Math.random() * 2.8,
+      warm: Math.random() < 0.16
+    }] : []
+  };
+}
+
+/* 单条光丝上 u 处的坐标（u ∈ [0, U_MAX]） */
+function strandPoint(s, u, time) {
+  const u1 = Math.min(u, 1);
+  const t = Math.PI - u1 * (Math.PI - s.tExit);
+  const h = heart(t);
+  const ph = s.phase - time * 0.0011 * s.waveSpeed;
+  const w1 = Math.pow(u1, 1.5) * s.ampBase;
+
+  let x = cx + s.side * (h.x * S * s.r * 1.24 + Math.sin(u * 6.2 + ph) * w1);
+  let y = sy + (h.y - 17) * S * s.r + Math.cos(u * 4.6 + ph * 1.2) * w1 * 0.36;
+
+  if (u > 1) {
+    const v = u - 1;
+    const span = W * (0.30 + s.exitRatio * 0.44) * (0.72 + s.r * 0.28);
+    const drop = H * (0.06 + (1 - s.exitRatio) * 0.30);
+    x += s.side * (v * span) + Math.sin(v * 8.2 + ph) * s.ampBase * v * 1.7;
+    y += v * v * drop + Math.sin(v * 10.5 + ph * 0.8) * s.ampBase * v * 1.15
+       + Math.cos(v * 5.8 + ph * 1.15) * s.ampBase * v * 0.5;
+  }
+
+  if (mouse.active) {
+    const dx = x - mouse.x, dy = y - mouse.y, d2 = dx*dx + dy*dy, R = 165;
+    if (d2 < R*R && d2 > 0.01) {
+      const d = Math.sqrt(d2), f = Math.pow(1 - d / R, 2) * 46;
+      x += (dx / d) * f + mouse.vx * 0.25;
+      y += (dy / d) * f + mouse.vy * 0.25;
+    }
+  }
+  return { x, y };
+}
+
+/* 心形内部星尘 */
+function makeMote() {
+  return {
+    t: Math.random() * Math.PI * 2,
+    rad: Math.sqrt(Math.random()) * 0.95,
+    phase: Math.random() * Math.PI * 2,
+    spd: 0.003 + Math.random() * 0.006,
+    size: 1.4 + Math.random() * 3.2,
+    warm: Math.random() < 0.16
+  };
+}
+
+function init() {
+  const mobile = W < 640;
+  const nStrand = mobile ? 115 : 230;
+  const nMote   = mobile ? 80  : 180;
+  strands = Array.from({ length: nStrand }, makeStrand);
+  motes = Array.from({ length: nMote }, makeMote);
+}
+init();
+let lastW = W, lastH = H;
+window.addEventListener("resize", () => {
+  if (Math.abs(W - lastW) > 80 || Math.abs(H - lastH) > 80) { init(); lastW = W; lastH = H; }
+});
+
+/* ---------- 交互 ---------- */
+function setMouse(x, y) {
+  mouse.vx = mouse.active ? Math.max(-30, Math.min(30, (x - mouse.x) * 0.45)) : 0;
+  mouse.vy = mouse.active ? Math.max(-30, Math.min(30, (y - mouse.y) * 0.45)) : 0;
+  mouse.x = x; mouse.y = y; mouse.active = true;
+  hint.classList.add("gone");
+}
+window.addEventListener("mousemove", (e) => setMouse(e.clientX, e.clientY), { passive: true });
+cvs.addEventListener("touchmove", (e) => {
+  if (e.touches[0]) setMouse(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: true });
+window.addEventListener("mouseout", () => { mouse.active = false; });
+cvs.addEventListener("touchend", () => { mouse.active = false; }, { passive: true });
+setTimeout(() => hint.classList.add("gone"), 6500);
+
+/* ---------- 主循环 ---------- */
+const STEPS = 34;
+function frame(time) {
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#05060c";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // 完整光丝：每帧一次画到底，交叠处自然堆叠成心形亮团
+  for (let i = 0; i < strands.length; i++) {
+    const s = strands[i];
+    ctx.beginPath();
+    for (let k = 0; k <= STEPS; k++) {
+      const p = strandPoint(s, (k / STEPS) * U_MAX, time);
+      if (k === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = s.warm
+      ? `rgba(255,238,212,${s.alpha})`
+      : `rgba(225,238,255,${s.alpha})`;
+    ctx.lineWidth = s.thick;
+    ctx.stroke();
+
+    // 沿丝滑行的光点
+    for (let j = 0; j < s.sparks.length; j++) {
+      const sp = s.sparks[j];
+      const u = ((time * sp.spd + sp.off) % 1) * U_MAX;
+      const p = strandPoint(s, u, time);
+      const fade = Math.sin((u / U_MAX) * Math.PI);
+      const sz = sp.size * 6 * (0.4 + 0.6 * fade);
+      ctx.globalAlpha = 0.55 * fade;
+      ctx.drawImage(sp.warm ? GLOW_WARM : GLOW_WHITE, p.x - sz/2, p.y - sz/2, sz, sz);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // 心形核心闪烁星尘
+  for (let i = 0; i < motes.length; i++) {
+    const m = motes[i];
+    m.t += m.spd;
+    const h = heart(m.t);
+    const x = cx + h.x * S * m.rad + Math.sin(time * 0.0017 + m.phase) * 3.5;
+    const y = sy + (h.y - 17) * S * m.rad + Math.cos(time * 0.0013 + m.phase) * 3.5;
+    const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 0.004 + m.phase * 3));
+    const sz = m.size * 5.2 * tw;
+    ctx.globalAlpha = 0.26 * tw;
+    ctx.drawImage(m.warm ? GLOW_WARM : (m.rad < 0.6 ? GLOW_WHITE : GLOW_COOL), x - sz/2, y - sz/2, sz, sz);
+    ctx.globalAlpha = 1;
+  }
+
+  // 心形内核柔光
+  const coreR = S * 19;
+  const core = ctx.createRadialGradient(cx, sy - 11 * S, 0, cx, sy - 11 * S, coreR);
+  core.addColorStop(0, "rgba(225,238,255,0.11)");
+  core.addColorStop(0.5, "rgba(205,228,255,0.035)");
+  core.addColorStop(1, "rgba(5,6,12,0)");
+  ctx.fillStyle = core;
+  ctx.fillRect(cx - coreR, sy - 11 * S - coreR, coreR * 2, coreR * 2);
+
+  // 底部发射点强光
+  const R = Math.min(W * 0.13, 130);
+  const bloom = ctx.createRadialGradient(cx, sy, 0, cx, sy, R);
+  bloom.addColorStop(0, "rgba(255,255,255,0.92)");
+  bloom.addColorStop(0.12, "rgba(235,244,255,0.50)");
+  bloom.addColorStop(0.45, "rgba(185,212,255,0.12)");
+  bloom.addColorStop(1, "rgba(5,6,12,0)");
+  ctx.fillStyle = bloom;
+  ctx.fillRect(cx - R, sy - R, R * 2, R * 2);
+
+  if (mouse.active) {
+    ctx.globalAlpha = 0.28;
+    ctx.drawImage(GLOW_COOL, mouse.x - 28, mouse.y - 28, 56, 56);
+    ctx.globalAlpha = 1;
+  }
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
