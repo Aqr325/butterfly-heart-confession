@@ -417,6 +417,11 @@ const CONFIG = {
   foot: "2026 · 12 · 31"
 };
 const rand = (a, b) => a + Math.random() * (b - a);
+// 性能：进入 3D 爱心动画后，底层 5 个 canvas 循环整体停帧，
+// 避免"信笺动画 + iframe 3D 动画"双份满载抢主线程
+const PAUSE = {
+  on: false
+};
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
@@ -438,7 +443,8 @@ function SoftAurora({
   React.useEffect(() => {
     const cvs = ref.current,
       ctx = cvs.getContext("2d");
-    const DPR = Math.min(2, window.devicePixelRatio || 1);
+    // 性能：全屏渐变在 DPR2 下每帧刷 4 倍像素；降为 1 成本降 4 倍，视觉几乎无损（光斑是柔光）
+    const DPR = 1;
     const sp = blobs || [{
       r: 0.62,
       hue: "#ff6fa8",
@@ -461,6 +467,22 @@ function SoftAurora({
     let W = 0,
       H = 0,
       raf = 0;
+    // 性能：把每个光斑的径向渐变预渲染成 sprite，每帧只 drawImage 缩放，
+    // 不再每帧新建 3 个全屏 createRadialGradient + 全屏 fillRect（这是最大开销）
+    const sprites = sp.map(b => {
+      const R2 = 200;
+      const s = document.createElement("canvas");
+      s.width = R2 * 2;
+      s.height = R2 * 2;
+      const sc = s.getContext("2d");
+      const g = sc.createRadialGradient(R2, R2, 0, R2, R2, R2);
+      g.addColorStop(0, b.hue + "55");
+      g.addColorStop(0.45, b.hue + "22");
+      g.addColorStop(1, b.hue + "00");
+      sc.fillStyle = g;
+      sc.fillRect(0, 0, R2 * 2, R2 * 2);
+      return s;
+    });
     const resize = () => {
       W = cvs.clientWidth;
       H = cvs.clientHeight;
@@ -472,6 +494,10 @@ function SoftAurora({
     window.addEventListener("resize", resize);
     const t0 = performance.now();
     const draw = now => {
+      if (PAUSE.on) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
       const t = (now - t0) * 0.001 * speed;
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = base;
@@ -483,17 +509,12 @@ function SoftAurora({
         const x = (b.ox + 0.16 * Math.sin(t * 0.19 + b.ph) + 0.09 * Math.sin(t * 0.47 + b.ph * 1.7)) * W;
         const y = (b.oy + 0.12 * Math.cos(t * 0.23 + b.ph) + 0.07 * Math.sin(t * 0.31 + b.ph * 2.3)) * H;
         const rad = b.r * R * (0.92 + 0.10 * Math.sin(t * 0.36 + b.ph));
-        const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-        g.addColorStop(0, b.hue + "55");
-        g.addColorStop(0.45, b.hue + "22");
-        g.addColorStop(1, b.hue + "00");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
+        ctx.drawImage(sprites[i], x - rad, y - rad, rad * 2, rad * 2);
       }
       ctx.globalCompositeOperation = "overlay";
       ctx.globalAlpha = 0.05;
       ctx.fillStyle = "#ffffff";
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 40; i++) {
         const gx = (i * 137.51 + t * 9) % (W + 40) - 20;
         const gy = (i * 89.3 + Math.sin(t + i) * 30) % (H + 40) - 20;
         ctx.fillRect(gx, gy, 1.4, 1.4);
@@ -521,7 +542,8 @@ function Particles({
   React.useEffect(() => {
     const cvs = ref.current,
       ctx = cvs.getContext("2d");
-    const DPR = Math.min(2, window.devicePixelRatio || 1);
+    // 性能：星尘是微小亮点，DPR 1.25 肉眼无差，全屏像素量降到 1/2.5
+    const DPR = 1.25;
     let W = 0,
       H = 0,
       raf = 0,
@@ -548,6 +570,10 @@ function Particles({
     resize();
     window.addEventListener("resize", resize);
     const draw = now => {
+      if (PAUSE.on) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
       ctx.clearRect(0, 0, W, H);
       const t = now * 0.001;
       for (const p of pts) {
@@ -610,6 +636,10 @@ function PulseHeart({
       return 0.62 * g(0.22) + g(0.46);
     };
     const draw = now => {
+      if (PAUSE.on) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
       const t = (now - t0) * 0.001;
       ctx.clearRect(0, 0, S, S);
       const b = beat(t),
@@ -705,7 +735,7 @@ function ParticleText({
   React.useEffect(() => {
     const cvs = ref.current,
       ctx = cvs.getContext("2d");
-    const DPR = Math.min(2, window.devicePixelRatio || 1);
+    const DPR = 1.5;
     let W = cvs.clientWidth,
       H = cvs.clientHeight;
     cvs.width = W * DPR;
@@ -757,6 +787,25 @@ function ParticleText({
         size: particleSize * rand(0.85, 1.25)
       };
     });
+    // 性能：预渲染发光 sprite，替代"每粒子每帧都设 shadowBlur"（canvas 中最贵操作之一）
+    const glowSprite = (() => {
+      const R2 = 22;
+      const s = document.createElement("canvas");
+      s.width = R2 * 2;
+      s.height = R2 * 2;
+      const sc = s.getContext("2d");
+      const g = sc.createRadialGradient(R2, R2, 0, R2, R2, R2);
+      g.addColorStop(0, highlightColor + "cc");
+      g.addColorStop(0.4, highlightColor + "55");
+      g.addColorStop(1, highlightColor + "00");
+      sc.fillStyle = g;
+      sc.fillRect(0, 0, R2 * 2, R2 * 2);
+      return s;
+    })();
+    // 性能：渐变色预计算 32 档查表，替代每帧每粒子的 mix() 字符串拼接
+    const gradTable = Array.from({
+      length: 32
+    }, (_, i) => mix(color, highlightColor, i / 31 * 0.72));
     const mouse = {
       x: -1e4,
       y: -1e4
@@ -781,6 +830,10 @@ function ParticleText({
     let raf = 0,
       last = t0;
     const draw = now => {
+      if (PAUSE.on) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const el = now - t0,
@@ -831,25 +884,20 @@ function ParticleText({
         p.off = lerp(p.off, 0, 0.08);
         bx += p.vx;
         by += p.vy;
-        const disp = clamp(Math.hypot(bx - p.tx, by - p.ty) / 60, 0, 1);
-        const gx = clamp(bx / W, 0, 1);
-        const rest = highlightMode === "gradient" ? mix(color, highlightColor, gx * 0.72) : color;
+        const ddx = bx - p.tx,
+          ddy = by - p.ty;
+        const disp = clamp(Math.sqrt(ddx * ddx + ddy * ddy) / 60, 0, 1);
+        const hot = disp > 0.45;
         const a = 0.72 + 0.28 * disp + 0.1 * (1 - e);
-        if ((disp > 0.45 || highlightMode === "gradient") && glow) {
-          ctx.shadowColor = highlightColor;
-          ctx.shadowBlur = disp > 0.45 ? 9 : 5;
-        } else ctx.shadowBlur = 0;
-        ctx.fillStyle = disp > 0.45 ? highlightColor : rest;
-        ctx.globalAlpha = Math.min(1, a);
-        if (shape === "circle") {
-          ctx.beginPath();
-          ctx.arc(bx, by, p.size, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.fillRect(bx - p.size, by - p.size, p.size * 2, p.size * 2);
+        if (hot && glow) {
+          const gr = p.size * 5.2;
+          ctx.drawImage(glowSprite, bx - gr, by - gr, gr * 2, gr * 2);
         }
+        ctx.fillStyle = hot ? highlightColor : highlightMode === "gradient" ? gradTable[(clamp(bx / W, 0, 1) * 31) | 0] : color;
+        ctx.globalAlpha = Math.min(1, a);
+        const z = p.size;
+        ctx.fillRect(bx - z, by - z, z * 2, z * 2);
       }
-      ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       raf = requestAnimationFrame(draw);
@@ -971,12 +1019,22 @@ function useClickSpark(hostId, {
     };
     fit();
     window.addEventListener("resize", fit);
+    let running = false;
     const loop = () => {
+      if (PAUSE.on) {
+        running = false;
+        return;
+      }
+      sparks = sparks.filter(s => s.life > 0);
+      // 性能：没有火花时直接停帧，不再每帧全屏 clearRect + lighter 合成
+      if (sparks.length === 0) {
+        running = false;
+        return;
+      }
       const W = host.clientWidth,
         H = host.clientHeight;
       ctx.clearRect(0, 0, W, H);
       ctx.globalCompositeOperation = "lighter";
-      sparks = sparks.filter(s => s.life > 0);
       for (const s of sparks) {
         s.life -= s.decay;
         s.vy += 0.055;
@@ -1002,7 +1060,13 @@ function useClickSpark(hostId, {
       ctx.globalCompositeOperation = "source-over";
       raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
+    // 性能：事件驱动启动——点击才跑循环，火花耗尽即停帧
+    const kick = () => {
+      if (!running) {
+        running = true;
+        raf = requestAnimationFrame(loop);
+      }
+    };
     const onClick = e => {
       const r = host.getBoundingClientRect();
       const cx = e.clientX - r.left,
@@ -1022,6 +1086,7 @@ function useClickSpark(hostId, {
           decay: rand(0.012, 0.028)
         });
       }
+      kick();
     };
     window.addEventListener("click", onClick);
     return () => {
@@ -1041,6 +1106,7 @@ function EnterOverlay({
     const ov = document.getElementById("enter-overlay");
     const frame = document.getElementById("enter-frame");
     const back = document.getElementById("back-btn");
+    PAUSE.on = true;
     frame.src = "3d-butterfly-heart.html";
     frame.addEventListener("error", function onFail() {
       if (frame.getAttribute("src") !== "3D蝴蝶爱心.html") frame.src = "3D蝴蝶爱心.html";
@@ -1051,6 +1117,7 @@ function EnterOverlay({
     back.classList.add("is-in");
     document.body.style.overflow = "hidden";
     const onBack = () => {
+      PAUSE.on = false;
       back.classList.remove("is-in");
       ov.classList.remove("is-in");
       document.body.style.overflow = "";
@@ -1086,7 +1153,7 @@ function App() {
   return React.createElement(React.Fragment, null, React.createElement(SoftAurora, {
     speed: 0.55
   }), React.createElement(Particles, {
-    count: 120,
+    count: 85,
     twinkle: true,
     color: "#ffe1f2"
   }), React.createElement("div", {
@@ -1114,8 +1181,8 @@ function App() {
     text: CONFIG.text,
     highlightColor: CONFIG.highlight,
     highlightMode: "gradient",
-    density: 5,
-    particleSize: 2.6
+    density: 7,
+    particleSize: 2.8
   }))), React.createElement(FadeContent, {
     delay: 1.15
   }, React.createElement("div", {
