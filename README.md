@@ -12,9 +12,9 @@
 
 ## 在线预览（GitHub Pages）
 
-- 导航入口：https://aqr325.github.io/butterfly-heart-confession/
-- 主交付（纯代码版）：https://aqr325.github.io/butterfly-heart-confession/3d-butterfly-heart.html
+- **主交付（纯代码版）**：https://aqr325.github.io/butterfly-heart-confession/
 - 跨年表白页：https://aqr325.github.io/butterfly-heart-confession/year-end-confession.html
+- 粒子爱心（早期版）：https://aqr325.github.io/butterfly-heart-confession/particle-heart.html
 
 ## 使用方法
 
