@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>愿你被温柔以待 · 3D 蝴蝶粒子爱心</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+  #stage { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: pointer; }
+  .hint {
+    position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%);
+    z-index: 6; pointer-events: none;
+    font: 400 13px/1 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    letter-spacing: .04em; white-space: nowrap;
+    color: rgba(255,255,255,.62);
+    background: rgba(20,10,26,.32); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 999px; padding: 9px 18px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: opacity 1.1s ease; text-shadow: 0 1px 6px rgba(0,0,0,.5);
+  }
+  .hint b { color: rgba(255,214,236,.95); font-weight: 600; }
+  .ctrl {
+    position: fixed; right: 18px; bottom: 16px; z-index: 5;
+    display: flex; gap: 8px; align-items: center;
+    font: 400 12px/1 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: rgba(255,255,255,.45);
+    transition: opacity .5s ease;
+  }
+  .ctrl button {
+    font: inherit; color: rgba(255,255,255,.72);
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 999px; padding: 7px 14px; cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  .ctrl button:hover { background: rgba(255,255,255,.13); color: #fff; }
+  .ctrl button:focus-visible { outline: 2px solid #ff9bc4; outline-offset: 2px; }
+  @media (max-width: 600px) { .ctrl { right: 10px; bottom: 10px; } }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="3D 蝴蝶粒子爱心动画"></canvas>
+<div class="ctrl" id="ctrl">
+  <button id="replayBtn" type="button">重播</button>
+  <button id="pauseBtn" type="button">暂停</button>
+</div>
+<div class="hint" id="hint"><b>点击心形</b> 推开涟漪 · 光丝脉冲　<b>长按</b> 扭转星轨</div>
+
+<script>
+/* ============================================================
+   1:1 复刻 · 31s 完整分镜
+   实心粉→冰蓝渐变心体 | 心内数百只发光蝴蝶 | 双 3D 点串星轨
+   水面波纹倒影 | 17.5s 暗场外扩 +「愿你被温柔以待」
+   单文件 Canvas 2D，零外部依赖
+   ============================================================ */
+const CONFIG = {
+  text: "愿你被温柔以待",
+  loopDuration: 31.09,
+  DW: 1280, DH: 576          // 与原片同设计分辨率
+};
+
+const stage = document.getElementById("stage");
+const ctx = stage.getContext("2d", { alpha: false });
+const scene = document.createElement("canvas");
+const sctx = scene.getContext("2d", { alpha: false });
+const waterSrc = document.createElement("canvas");
+const wctx = waterSrc.getContext("2d");
+
+let W = 0, H = 0, DPR = 1, scale = 1, ox = 0, oy = 0;
+const CX = 640, WATER = 462, TIP_Y = 440;
+const butterflyScale = 1.55;   // 心内蝶放大，让心形读作「蝶群」而非雪点
+const SX = 15.8, SY = 15.1;    // 心形宽≈506, 高≈438（两瓣顶贴近画面上沿）
+
+const rand = (a, b) => a + Math.random() * (b - a);
+/* 确定性伪随机：同一 seed 恒返回同一值（用于固定光斑位置，帧间不跳动） */
+const prand = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOut = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+
+/* ---------- 交互特效状态：点击涟漪 + 光丝脉冲 + 长按扭转 ---------- */
+const FX = {
+  fxNow: 0,                 // 当前动画时钟（ms，与场景时间解耦，暂停时冻结）
+  rips: [],                 // 涟漪环 {x,y,t0,max,r0,dur,a0,col}
+  pulses: [],               // 光丝能量脉冲 {t0,dur}
+  kickT: -1e9,              // 点击后心形受击弹跳的时刻
+  pressed: false,           // 指针按住
+  pressT: 0,                // 按下的时刻
+  pressX: 0, pressY: 0,     // 按下位置（屏幕像素）
+  longFired: false,         // 是否已触发长按扭转
+  twist: 0, twistTarget: 0  // 扭转角（弧度，绕竖直轴）
+};
+/* 点击：叠放 4 层扩散的透视椭圆涟漪，半径推到 900+ 覆盖整个 1280×576 画幅
+   + 一层全屏光波（wash，从点击点向外填满画面）+ 心形弹跳 + 光丝脉冲 */
+function spawnClickFX(x, y) {
+  const t = FX.fxNow;
+  FX.rips.push({ x, y, t0: t,       max: 780, r0: 6, dur: 1900, a0: 1.05, col: "255,222,244" });
+  FX.rips.push({ x, y, t0: t + 140, max: 560, r0: 4, dur: 2200, a0: 0.66, col: "208,230,255" });
+  FX.rips.push({ x, y, t0: t + 300, max: 920, r0: 3, dur: 2500, a0: 0.58, col: "255,255,255" });
+  FX.rips.push({ x, y, t0: t + 220, max: 1040, r0: 0, dur: 2500, a0: 0.42, col: "255,232,248", wash: true });
+  FX.pulses.push({ t0: t, dur: 950 });
+  /* 心形弹跳：与 renderScene 的 time(elapsed) 同钟（fxNow - startTime），否则 kickAge 恒负 */
+  FX.kickT = FX.fxNow - startTime;
+}
+
+/* 心跳：双峰 lub-dub（约 1.06s 一次），驱动心体缩放/辉光/蝶群亮度 */
+function heartbeat(T) {
+  if (T < 5.4) return 0;
+  const env = smooth(5.4, 7.8, T) * (1 - 0.62 * smooth(16.8, 18.4, T) * (1 - smooth(21.8, 23.4, T)));
+  const p = ((T - 5.4) / 1.06) % 1;
+  const g = (x, mu, s) => Math.exp(-((x - mu) * (x - mu)) / (2 * s * s));
+  return env * clamp(g(p, 0.13, 0.052) + g(p, 0.33, 0.068) * 0.62, 0, 1);
+}
+
+/* 心形参数方程：t=π 底尖, t=0 顶凹, t∈[0,π] 右半, [π,2π] 左半 */
+function heartNorm(t) {
+  const s = Math.sin(t);
+  return {
+    x: 16 * s * s * s,
+    y: -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t))
+  };
+}
+function heartXY(t, rad = 1) {
+  const h = heartNorm(t);
+  return { x: CX + h.x * SX * rad, y: TIP_Y + (h.y - 17) * SY * rad };
+}
+const POLY = Array.from({ length: 240 }, (_, i) => heartXY((i / 240) * Math.PI * 2));
+function inHeart(x, y) {
+  let inside = false;
+  for (let i = 0, j = POLY.length - 1; i < POLY.length; j = i++) {
+    const xi = POLY[i].x, yi = POLY[i].y, xj = POLY[j].x, yj = POLY[j].y;
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function heartPath(g) {
+  g.beginPath();
+  for (let i = 0; i <= 240; i++) {
+    const p = heartXY((i / 240) * Math.PI * 2);
+    if (i === 0) g.moveTo(p.x, p.y); else g.lineTo(p.x, p.y);
+  }
+  g.closePath();
+}
+
+/* 轮廓弧长重参数化：心形在顶部凹口 t=0/2π 处 x∝t³，按 t 均匀撒点会让蝶群在凹口
+   严重聚集、糊成一团亮白竖条把心形顶部挡住。改为按真实弧长取等距点，密度即刻拉平。 */
+const OUT_N = 720;
+const OUT_A = (() => {
+  const pts = [], cum = [0];
+  for (let i = 0; i < OUT_N; i++) pts.push(heartXY((i / OUT_N) * Math.PI * 2));
+  for (let i = 1; i <= OUT_N; i++) {
+    const a = pts[(i - 1) % OUT_N], b = pts[i % OUT_N];
+    cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
+  }
+  return { pts, cum, total: cum[OUT_N] };
+})();
+function outlineAt(s) {
+  const target = ((s % 1) + 1) % 1 * OUT_A.total;
+  let lo = 0, hi = OUT_N;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (OUT_A.cum[m] < target) lo = m + 1; else hi = m; }
+  const i = Math.max(1, lo);
+  const seg = Math.max(1e-6, OUT_A.cum[i] - OUT_A.cum[i - 1]);
+  const f = (target - OUT_A.cum[i - 1]) / seg;
+  const pa = OUT_A.pts[(i - 1) % OUT_N], pb = OUT_A.pts[i % OUT_N];
+  const t = lerp((i - 1) / OUT_N, i / OUT_N, f) * Math.PI * 2;
+  return { x: lerp(pa.x, pb.x, f), y: lerp(pa.y, pb.y, f), t };
+}
+
+/* ---------- 预渲染蝴蝶贴图：8 扇翅相位 × 4 色调 ---------- */
+const TINTS = {
+  pink:  { core: "255,250,252", mid: "255,178,214", edge: "255,104,170", glow: "255,120,185" },
+  rose:  { core: "255,255,255", mid: "255,205,228", edge: "255,140,196", glow: "255,160,205" },
+  ice:   { core: "255,255,255", mid: "186,230,255", edge: "108,190,255", glow: "140,210,255" },
+  white: { core: "255,255,255", mid: "240,246,255", edge: "205,224,255", glow: "235,245,255" }
+};
+const SPRITES = {};
+const FLAP_PHASES = 12;      // 更细腻的拍翅相位，开合间有滑翔停顿感
+function buildSprites() {
+  const SZ = 64;
+  for (const key of Object.keys(TINTS)) {
+    const c = TINTS[key];
+    SPRITES[key] = [];
+    for (let f = 0; f < FLAP_PHASES; f++) {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = SZ;
+      const g = cv.getContext("2d");
+      /* flap: 0.24~1.0，用 |sin| 让翅膀开合之间停留片刻，更接近真蝶振翅 */
+      const flap = 0.24 + 0.76 * Math.abs(Math.sin((f / FLAP_PHASES) * Math.PI));
+      const fold = 0.82 + 0.18 * flap;           // 收翅时纵向略压，模拟 3D 翻折
+      g.translate(SZ / 2, SZ / 2);
+      const halo = g.createRadialGradient(0, 0, 0, 0, 0, 27);
+      halo.addColorStop(0, `rgba(${c.glow},0.26)`);
+      halo.addColorStop(1, `rgba(${c.glow},0)`);
+      g.fillStyle = halo; g.fillRect(-32, -32, 64, 64);
+      for (const side of [-1, 1]) {
+        g.save();
+        g.scale(side * flap, fold);
+        /* 冰晶翅：半透明晶体渐变（核心冷白 → 中部半透明 → 边缘近透） */
+        const wing = () => {
+          g.beginPath();
+          g.moveTo(1.5, -3);
+          g.bezierCurveTo(6, -12, 14, -19, 22, -17);
+          g.bezierCurveTo(25, -16, 24, -10, 18, -6);
+          g.bezierCurveTo(12, -2, 5, 0, 1.5, -3);
+          g.closePath();
+          g.beginPath();
+          g.moveTo(1.5, 1);
+          g.bezierCurveTo(9, -1, 17, 2, 19, 7);
+          g.bezierCurveTo(20, 12, 13, 15, 7, 12);
+          g.bezierCurveTo(3, 10, 1, 6, 1.5, 1);
+          g.closePath();
+        };
+        const cw = g.createRadialGradient(3, 0, 1, 6, -2, 26);
+        cw.addColorStop(0, `rgba(${c.core},0.95)`);
+        cw.addColorStop(0.34, `rgba(${c.mid},0.5)`);
+        cw.addColorStop(1, `rgba(${c.edge},0.2)`);
+        g.fillStyle = cw;
+        wing(); g.fill();
+        /* 冰裂纹理：从翅根辐射的亮白细裂（折线）+ 少量横裂 */
+        g.strokeStyle = `rgba(255,255,255,0.74)`; g.lineWidth = 0.52; g.lineCap = "round";
+        for (const cr of [
+          [[2,0],[9,-6],[13,-13]],
+          [[2,0],[12,-3],[17,-10]],
+          [[2,1],[10,4],[15,9]],
+          [[2,1],[8,6],[6,11]],
+          [[2,0],[7,1],[10,-1]]
+        ]) {
+          g.beginPath(); g.moveTo(cr[0][0], cr[0][1]);
+          for (let i = 1; i < cr.length; i++) g.lineTo(cr[i][0], cr[i][1]);
+          g.stroke();
+        }
+        g.strokeStyle = `rgba(255,255,255,0.4)`; g.lineWidth = 0.38;
+        g.beginPath(); g.moveTo(6, -7); g.lineTo(11, -5); g.stroke();
+        g.beginPath(); g.moveTo(12, 2); g.lineTo(16, 4); g.stroke();
+        /* 棱面高光：多个水晶切割面（碎钻感，明暗分层 + 亮白棱线描边） */
+        const facets = [
+          { p: [[4,-4],[12,-9],[13,-3],[6,-1]],        a: 0.7  },  // 前翅主亮面
+          { p: [[9,-11],[15,-13],[17,-9],[12,-6]],     a: 0.56 },  // 前翅上切面
+          { p: [[13,-6],[19,-12],[21,-9],[16,-4]],     a: 0.46 },  // 前翅尖切面
+          { p: [[6,-1],[12,-3],[10,2],[4,2]],          a: 0.5  },  // 中央桥面
+          { p: [[4,2],[11,3],[10,8],[4,6]],            a: 0.56 },  // 后翅主亮面
+          { p: [[11,3],[17,7],[15,11],[10,8]],         a: 0.44 },  // 后翅外切面
+          { p: [[13,-6],[16,-4],[12,2],[10,-1]],       a: 0.12 }   // 暗面（明暗对比，压暗更锐）
+        ];
+        g.lineJoin = "round";
+        for (const f of facets) {
+          g.fillStyle = `rgba(255,255,255,${f.a})`;
+          g.beginPath(); g.moveTo(f.p[0][0], f.p[0][1]);
+          for (let i = 1; i < f.p.length; i++) g.lineTo(f.p[i][0], f.p[i][1]);
+          g.closePath(); g.fill();
+          /* 亮白棱线：加粗提亮，切面边界更锐 */
+          g.strokeStyle = `rgba(255,255,255,${Math.min(0.98, f.a + 0.3)})`;
+          g.lineWidth = 0.55; g.stroke();
+        }
+        /* 翅缘冰棱线：更亮更锐（冰的边缘反光，双层让棱更利） */
+        g.strokeStyle = `rgba(${c.core},0.95)`; g.lineWidth = 0.9; g.lineJoin = "round";
+        wing(); g.stroke();
+        g.strokeStyle = `rgba(255,255,255,0.95)`; g.lineWidth = 0.4;
+        wing(); g.stroke();
+        /* 翅尖冰晶亮点 */
+        g.fillStyle = `rgba(255,255,255,0.95)`;
+        g.beginPath(); g.ellipse(19, -14, 2.6, 1.7, -0.7, 0, Math.PI * 2); g.fill();
+        g.restore();
+      }
+      /* 体节：头 + 胸 + 腹（头朝 -Y），沿 Y 轴 */
+      g.fillStyle = `rgba(${c.core},0.96)`;
+      g.beginPath(); g.ellipse(0, -7.5, 1.7, 1.9, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(0, -2.5, 1.9, 4.4, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(0, 5, 1.3, 5.2, 0, 0, Math.PI * 2); g.fill();
+      /* 触角带球端 */
+      g.strokeStyle = `rgba(${c.core},0.85)`; g.lineWidth = 0.55; g.lineCap = "round";
+      for (const side of [-1, 1]) {
+        g.beginPath(); g.moveTo(0.4 * side, -8.5);
+        g.quadraticCurveTo(3 * side, -14, 5 * side, -17); g.stroke();
+        g.fillStyle = `rgba(${c.core},0.9)`;
+        g.beginPath(); g.arc(5 * side, -17, 1.0, 0, Math.PI * 2); g.fill();
+      }
+      SPRITES[key].push(cv);
+    }
+  }
+}
+buildSprites();
+
+function buildGlow(rgb, softness = 1) {
+  const S = 48, cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d");
+  const gr = g.createRadialGradient(S/2, S/2, 0, S/2, S/2, S/2);
+  gr.addColorStop(0, `rgba(${rgb},1)`);
+  gr.addColorStop(0.18 * softness, `rgba(${rgb},0.72)`);
+  gr.addColorStop(0.5, `rgba(${rgb},0.18)`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  return cv;
+}
+const GLOW = {
+  white: buildGlow("255,250,255"),
+  pink:  buildGlow("255,155,205"),
+  ice:   buildGlow("165,225,255")
+};
+/* ---------- 借鉴 Lightfall：垂直光帘贴图（顶部亮、向下渐隐 + 横向软边） ---------- */
+function buildCurtainSprite(rgb) {
+  const W = 128, H = WATER;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const g = cv.getContext("2d");
+  const hg = g.createLinearGradient(0, 0, W, 0);
+  hg.addColorStop(0, `rgba(${rgb},0)`);
+  hg.addColorStop(0.5, `rgba(${rgb},1)`);
+  hg.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = hg; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "destination-in";
+  const vg = g.createLinearGradient(0, 0, 0, H);
+  vg.addColorStop(0, "rgba(255,255,255,0.92)");
+  vg.addColorStop(0.35, "rgba(255,255,255,0.5)");
+  vg.addColorStop(0.75, "rgba(255,255,255,0.16)");
+  vg.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "source-over";
+  return cv;
+}
+const CURTAIN_SPRITES = {
+  pink: buildCurtainSprite("255,166,214"),
+  ice:  buildCurtainSprite("166,222,255")
+};
+/* 光帘条带：位置/宽度/亮度/相位确定性生成，帧间不跳 */
+const CURTAIN = (() => {
+  const arr = [];
+  const n = 12;
+  for (let i = 0; i < n; i++) {
+    arr.push({
+      x: ((i + 0.5) / n) * CONFIG.DW + (prand(i * 7 + 1) - 0.5) * 74,
+      w: 15 + prand(i * 7 + 2) * 40,
+      a: 0.07 + prand(i * 7 + 3) * 0.14,
+      sp: 0.7 + prand(i * 7 + 4) * 1.1,
+      ph: prand(i * 7 + 5) * 6.28,
+      wob: 6 + prand(i * 7 + 6) * 14,
+      pink: prand(i * 7 + 7) < 0.5,
+      len: 0.62 + prand(i * 7 + 8) * 0.5
+    });
+  }
+  return arr;
+})();
+/* ---------- 借鉴 ParticleRays：纵深尘埃（近大远小 + 逐颗闪烁 + 缓漂） ---------- */
+const MOTES = (() => {
+  const arr = [];
+  const n = 150;
+  for (let i = 0; i < n; i++) {
+    const depth = prand(i * 11 + 1) * 2 - 1;      // -1..1
+    const near = depth * depth;                    // 0..1（越大越近）
+    arr.push({
+      x: prand(i * 11 + 2) * CONFIG.DW,
+      y: prand(i * 11 + 3) * WATER,
+      near,
+      r: 1 + near * 3.2 + prand(i * 11 + 4) * 1.6,
+      a: 0.05 + near * 0.3 + prand(i * 11 + 5) * 0.2,
+      ph: prand(i * 11 + 6) * 6.28,
+      tw: 0.8 + prand(i * 11 + 7) * 2.6,
+      dx: (prand(i * 11 + 8) - 0.5) * 6,
+      dy: (prand(i * 11 + 9) - 0.5) * 5,
+      pink: prand(i * 11 + 10) < 0.45
+    });
+  }
+  return arr;
+})();
+function buildStar(rgb) {
+  const S = 64, cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d");
+  g.translate(S/2, S/2);
+  const gr = g.createRadialGradient(0,0,0,0,0,28);
+  gr.addColorStop(0, `rgba(${rgb},0.9)`);
+  gr.addColorStop(0.3, `rgba(${rgb},0.22)`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.beginPath(); g.arc(0,0,28,0,Math.PI*2); g.fill();
+  g.fillStyle = `rgba(${rgb},0.95)`;
+  for (let k = 0; k < 2; k++) {
+    g.save(); g.rotate(k * Math.PI / 2);
+    g.beginPath(); g.moveTo(0,-28); g.quadraticCurveTo(1.6,-2,3,0);
+    g.quadraticCurveTo(1.6,2,0,28); g.quadraticCurveTo(-1.6,2,-3,0);
+    g.quadraticCurveTo(-1.6,-2,0,-28); g.fill(); g.restore();
+  }
+  return cv;
+}
+const STAR = { white: buildStar("255,255,255"), pink: buildStar("255,190,225"), ice: buildStar("185,230,255") };
+
+/* ---------- 粒子群生成 ---------- */
+let heartB = [], edgeB = [], skyDust = [], innerDust = [], ringPts = [], heroes = [], mist = [], introB = [], freeB = [];
+
+function pickTint(nx) {
+  const r = Math.random();
+  if (nx < -0.12) return r < 0.72 ? "pink" : (r < 0.9 ? "rose" : "white");
+  if (nx >  0.12) return r < 0.70 ? "ice"  : (r < 0.9 ? "white" : "pink");
+  return r < 0.45 ? "rose" : (r < 0.72 ? "pink" : "ice");
+}
+function makeButterfly(tx, ty, nx, isEdge, idx) {
+  const side = nx < 0 ? -1 : 1;
+  /* 原片入场：左粉聚成左侧中段一团，右蓝从右上尖峰沿斜线向右下泻出 */
+  const startX = side < 0 ? rand(105, 205) : rand(765, 840);
+  const startY = side < 0 ? rand(215, 320) : rand(65, 115);
+  const midX   = side < 0 ? rand(145, 300) : rand(940, 1050);
+  const midY   = side < 0 ? rand(175, 275) : rand(200, 300);
+  return {
+    tx, ty, nx, isEdge, side, startX, startY, midX, midY,
+    tint: isEdge ? (nx < 0 ? (Math.random()<0.78?"pink":"rose") : (Math.random()<0.72?"ice":"white")) : pickTint(nx),
+    size: isEdge ? rand(12, 24) : rand(5, 11) * butterflyScale * (Math.random() < 0.14 ? 1.35 : 1),
+    delay: isEdge ? rand(3.1, 5.1) + (1 - Math.abs(nx)) * 0.2 : rand(3.8, 6.4),
+    dur:   isEdge ? rand(1.0, 1.9) : rand(0.8, 1.4),
+    flowEndX: side < 0 ? rand(230, 330) : rand(1060, 1170),
+    flowEndY: side < 0 ? rand(190, 280) : rand(360, 435),
+    flowSpan: rand(0.55, 1.0),
+    phase: Math.random() * Math.PI * 2,
+    flapS: rand(5.5, 10.5),
+    rot: rand(-0.35, 0.35),
+    drift: rand(0.5, 2.0),
+    bx: nx * rand(26, 105) + rand(-28, 28),
+    by: (ty - 260) * rand(0.10, 0.36) + rand(-50, 50),
+    bright: Math.random() < (isEdge ? 0.42 : 0.18),
+    idx
+  };
+}
+function buildParticles() {
+  heartB = []; edgeB = []; innerDust = []; skyDust = []; ringPts = []; heroes = []; mist = []; introB = []; freeB = [];
+  const mobile = Math.min(W, H) < 560;
+
+  const NIN = mobile ? 620 : 1150;
+  let tries = 0;
+  while (heartB.length < NIN && tries++ < NIN * 30) {
+    const x = rand(CX - 260, CX + 260), y = rand(12, 444);
+    if (!inHeart(x, y)) continue;
+    heartB.push(makeButterfly(x, y, (x - CX) / 250, false, heartB.length));
+  }
+  const NEDGE = mobile ? 340 : 760;
+  /* 按弧长均匀分布，且在顶部凹口留一小段空隙，让 V 形凹口清晰可见 */
+  const gap = 0.016;
+  for (let i = 0; i < NEDGE; i++) {
+    const s = gap + (i / NEDGE) * (1 - 2 * gap);
+    const o = outlineAt(s + rand(-0.004, 0.004));
+    const p = heartXY(o.t, rand(0.93, 1.05));
+    edgeB.push(makeButterfly(p.x, p.y, (p.x - CX) / 250, true, i));
+  }
+  tries = 0;
+  const ND = mobile ? 200 : 480;
+  while (innerDust.length < ND && tries++ < ND * 30) {
+    const x = rand(CX - 255, CX + 255), y = rand(12, 444);
+    if (!inHeart(x, y)) continue;
+    innerDust.push({ x, y, nx: (x-CX)/250, r: rand(0.4, 1.2), a: rand(0.18, 0.65), tw: rand(1, 4), ph: Math.random()*6.28 });
+  }
+  const NS = mobile ? 65 : 130;
+  for (let i = 0; i < NS; i++) {
+    skyDust.push({ x: rand(0, CONFIG.DW), y: rand(0, WATER), r: rand(0.4, 1.3), a: rand(0.08, 0.42), ph: Math.random()*6.28, tw: rand(0.6, 2.4) });
+  }
+  for (let ring = 0; ring < 2; ring++) {
+    const N = mobile ? 120 : 230;
+    for (let i = 0; i < N; i++) {
+      ringPts.push({ ring, a: (i / N) * Math.PI * 2 + Math.random() * 0.09, spd: rand(0.08, 0.16) * (ring ? -1 : 1), sz: rand(0.6, 2.0), a0: Math.pow(Math.random(), 2.2) * 0.88 + 0.12, off: rand(-3.5, 3.5) });
+    }
+  }
+  let mt = 0;
+  while (mist.length < (mobile ? 18 : 36) && mt++ < 900) {
+    const x = rand(CX - 230, CX + 230), y = rand(25, 420);
+    if (!inHeart(x, y)) continue;
+    const nx = (x - CX) / 230;
+    mist.push({ x, y, nx, sz: rand(55, 145), a: rand(0.05, 0.16), tw: rand(0.6, 2.2), ph: Math.random()*6.28 });
+  }
+  /* 开场双股蝶流（逐帧对齐原片 2.3–5.5s）：
+     左粉沿 (120,300)→(250,190)→(405,35) 上扬弧带
+     右蓝白沿 (665,25)→(860,195)→(1055,385) 斜下弧带 */
+  const NIP = mobile ? 210 : 380, NIB = mobile ? 220 : 400;
+  for (let i = 0; i < NIP; i++) {
+    const u = Math.pow(Math.random(), 0.88), iu = 1 - u;
+    const bx = iu*iu*120 + 2*iu*u*250 + u*u*405;
+    const by = iu*iu*300 + 2*iu*u*190 + u*u*35;
+    const spread = 11 + 30 * Math.sin(u * Math.PI);
+    const hp = heartXY(rand(Math.PI*1.10, Math.PI*1.92), rand(0.94, 1.04));
+    const depth = rand(0.58, 1.24);           // 深度：近大远亮，制造纵深感
+    introB.push({
+      side: -1, sx: bx + rand(-spread, spread), sy: by + rand(-spread, spread)*0.85,
+      tx: hp.x, ty: hp.y, u, depth,
+      tint: Math.random() < 0.74 ? "pink" : (Math.random() < 0.7 ? "rose" : "white"),
+      size: rand(12, 20) * depth * (1 - u*0.08), phase: Math.random()*6.28, flapS: rand(5.5, 11),
+      rot: rand(-0.45, 0.45), delay: 2.15 + u*1.25 + rand(-0.15, 0.22),
+      a0: clamp(0.55 + 0.38 * depth, 0.5, 1), glide: rand(1.6, 4.6), bank: rand(0.12, 0.32)
+    });
+  }
+  for (let i = 0; i < NIB; i++) {
+    const u = Math.pow(Math.random(), 0.88), iu = 1 - u;
+    const bx = iu*iu*665 + 2*iu*u*860 + u*u*1055;
+    const by = iu*iu*25  + 2*iu*u*195 + u*u*385;
+    const spread = 10 + 28 * Math.sin(u * Math.PI);
+    const hp = heartXY(rand(Math.PI*0.08, Math.PI*0.90), rand(0.94, 1.04));
+    const depth = rand(0.58, 1.24);
+    introB.push({
+      side: 1, sx: bx + rand(-spread, spread), sy: by + rand(-spread, spread)*0.85,
+      tx: hp.x, ty: hp.y, u, depth,
+      tint: Math.random() < 0.58 ? "ice" : (Math.random() < 0.72 ? "white" : "pink"),
+      size: rand(12, 20) * depth * (1 - u*0.18), phase: Math.random()*6.28, flapS: rand(5.5, 11),
+      rot: rand(-0.45, 0.45), delay: 2.15 + u*1.25 + rand(-0.15, 0.22),
+      a0: clamp(0.55 + 0.38 * depth, 0.5, 1), glide: rand(1.6, 4.6), bank: rand(0.12, 0.32)
+    });
+  }
+  /* 右上稀疏蓝白碎蝶（原片 2.5–4.5s 顶部散落的一小撮） */
+  const NIT = mobile ? 35 : 70;
+  for (let i = 0; i < NIT; i++) {
+    const u = Math.random();
+    const depth = rand(0.55, 1.05);
+    introB.push({
+      side: 1, sx: rand(790, 1040) + u*45, sy: rand(-15, 75) + u*20,
+      tx: CX + rand(60, 230), ty: rand(40, 200), u, depth,
+      tint: Math.random() < 0.65 ? "ice" : "white",
+      size: rand(9, 15) * depth, phase: Math.random()*6.28, flapS: rand(6, 11),
+      rot: rand(-0.4, 0.4), delay: 2.55 + u*1.35,
+      a0: clamp(0.5 + 0.3 * depth, 0.45, 0.9), glide: rand(1.2, 3.4), bank: rand(0.1, 0.26)
+    });
+  }
+  /* 自由飞舞的蝶群：绕心穿梭、顺势转弯、大小不一，制造灵动感 */
+  const NF = mobile ? 80 : 175;
+  for (let i = 0; i < NF; i++) {
+    const x0 = rand(140, 1140), y0 = rand(25, 440);
+    freeB.push({
+      x0, y0,
+      ax: rand(45, 185), ay: rand(28, 125),
+      fx: rand(0.28, 0.74), fy: rand(0.34, 0.92),
+      ph: Math.random()*6.28, ph2: Math.random()*6.28,
+      size: rand(7, 19), tint: pickTint((x0 - CX)/250),
+      flapS: rand(7, 14), delay: rand(2.4, 6.8),
+      outer: !inHeart(x0, y0)
+    });
+  }
+  const NH = mobile ? 3 : 5;
+  for (let i = 0; i < NH; i++) {
+    heroes.push({
+      x0: rand(900, 1200), y0: rand(160, 430),
+      ampX: rand(50, 140), ampY: rand(30, 85),
+      fx: rand(0.10, 0.24), fy: rand(0.18, 0.42),
+      ph: Math.random() * 6.28, size: rand(75, 115),
+      tint: i % 4 === 3 ? "pink" : (i % 4 === 2 ? "ice" : "white"),
+      t0: rand(3.5, 6.0), t1: rand(9.5, 12.5), trail: []
+    });
+  }
+}
+buildParticles();
+
+function ringPoint(ring, a, time) {
+  /* 原片实测锚点：环0 左端(240,130)→右端(1040,210)；环1 左端(290,340)→右端(980,60)
+     两条椭圆中心/倾角不同，左右端各自分开，在左右两侧各交叉一次 */
+  const drift = Math.sin(time * 0.00014 + ring * 1.1) * 0.04;
+  const P = ring === 0
+    ? { cx: 640, cy: 172, RX: 405, RY: 215, tilt: 0.62, roll:  0.10 + drift }
+    : { cx: 635, cy: 200, RX: 375, RY: 198, tilt: 0.68, roll: -0.36 - drift };
+  const X = P.RX * Math.cos(a);
+  const Y0 = P.RY * Math.sin(a);
+  const Y = Y0 * Math.cos(P.tilt);
+  const Z = Y0 * Math.sin(P.tilt);
+  return {
+    x: P.cx + X * Math.cos(P.roll) - Y * Math.sin(P.roll),
+    y: P.cy + X * Math.sin(P.roll) + Y * Math.cos(P.roll),
+    z: Z
+  };
+}
+
+function drawSky(g, time) {
+  for (const d of skyDust) {
+    g.globalAlpha = d.a * (0.6 + 0.4 * Math.sin(time * 0.001 * d.tw + d.ph));
+    g.fillStyle = "#fff";
+    g.fillRect(d.x, d.y, d.r, d.r);
+  }
+  g.globalAlpha = 1;
+}
+
+/* 借鉴 Lightfall「光之瀑布」：顶部光柱垂落、横向缓慢漂移 + 轻微闪烁，
+   作为心形背后的体积光背景（贴图为预渲染，逐帧仅缩放+透明度，开销极低） */
+function drawCurtain(g, time, bright) {
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (const c of CURTAIN) {
+    const sway = Math.sin(time * 0.0004 * c.sp + c.ph) * c.wob;
+    const x = c.x + sway;
+    const flick = 0.7 + 0.3 * Math.sin(time * 0.0012 * c.sp + c.ph * 2.3);
+    g.globalAlpha = c.a * flick * (0.46 + 0.54 * bright);
+    const spr = c.pink ? CURTAIN_SPRITES.pink : CURTAIN_SPRITES.ice;
+    g.drawImage(spr, x - c.w, 0, c.w * 2, CONFIG.DH * c.len);
+  }
+  g.globalAlpha = 1;
+  g.restore();
+}
+
+/* 借鉴 ParticleRays「浮尘」：带深度的悬浮粒子——近景大颗当焦外光斑、远景细密；
+   pass="far" 画心形后景层，pass="near" 画心形前景层（做视差） */
+function drawMotes(g, time, bright, pass) {
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (const m of MOTES) {
+    const isNear = m.near > 0.45;
+    if (pass === "far" ? isNear : !isNear) continue;
+    const x = m.x + Math.sin(time * 0.0003 * m.tw + m.ph) * m.dx;
+    const y = m.y + Math.cos(time * 0.00025 * m.tw + m.ph * 1.4) * m.dy;
+    const tw = 0.55 + 0.45 * Math.sin(time * 0.0011 * m.tw + m.ph);
+    const a = m.a * tw * (0.35 + 0.65 * bright);
+    if (a <= 0.01) continue;
+    const r = m.r * 2.6;
+    g.globalAlpha = Math.min(1, a);
+    g.drawImage(m.pink ? GLOW.pink : GLOW.ice, x - r, y - r, r * 2, r * 2);
+  }
+  g.globalAlpha = 1;
+  g.restore();
+}
+
+function drawRing(g, time, front, alpha, grow = 1, beat = 0, topFade = false) {
+  if (alpha <= 0.005) return;
+  /* 顶部渐隐：星轨前向亮弧一旦覆盖心形上半区（两瓣+凹口，y≈60–264），
+     按高度渐弱到 ~30%，让心形顶部的 V 形轮廓透出来；两侧弧与底部不受影响。
+     原版星轨在顶部是从心形后方/上方细线穿过，正前向只出现在下半部。 */
+  const dim = (x, y) => {
+    if (!topFade) return 1;
+    if (x > CX - 308 && x < CX + 308 && y > 58 && y < 264)
+      return 1 - 0.68 * smooth(264, 150, y);
+    return 1;
+  };
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  g.lineCap = "round";
+  /* 每条环的起始角与推进方向：锋沿整圈推进，轨迹与点串随之循序渐进点亮，
+     不再"整环突然出现"（原实现 grow≥0.98 时 sweep 从 0.20π 跳变到 2π） */
+  const RING_START = [-0.10 * Math.PI, 1.32 * Math.PI];
+  const RING_DIR = [1, -1];
+  const sa0 = alpha;
+  for (let ring = 0; ring < 2; ring++) {
+    const start = RING_START[ring], dir = RING_DIR[ring];
+    const frontA = start + dir * Math.PI * 2 * smooth(0, 1, grow);
+    /* 轨迹弧长：随 grow 连续生长（短彗尾 → 整圈），与点串同步推进，无跳变 */
+    const sweep = 0.28 * Math.PI + (Math.PI * 2 - 0.28 * Math.PI) * smooth(0.25, 1.0, grow);
+    /* 收集本环本侧的点，逐段绘制并应用顶部渐隐 */
+    const pts = [];
+    for (let i = 0; i <= 180; i++) {
+      const a = frontA - dir * sweep + dir * (i / 180) * sweep;
+      const p = ringPoint(ring, a, time);
+      if ((p.z >= 0) !== front) continue;
+      pts.push(p);
+    }
+    const STEP = 4;
+    for (let s = 0; s + 1 < pts.length; s += STEP) {
+      let dsum = 0, n = 0;
+      for (let k = s; k <= s + STEP && k < pts.length; k++) { dsum += dim(pts[k].x, pts[k].y); n++; }
+      /* 越靠锋头越亮：轨迹呈彗尾渐隐，跟住移动的锋 */
+      const tailFade = 0.22 + 0.78 * ((s + STEP / 2) / Math.max(1, pts.length - 1));
+      const sa = sa0 * (dsum / Math.max(1, n)) * tailFade;
+      if (sa <= 0.004) continue;
+      g.shadowColor = ring === 0 ? "rgba(255,150,205,0.75)" : "rgba(150,215,255,0.75)";
+      g.shadowBlur = 7;
+      g.strokeStyle = ring === 0 ? `rgba(255,175,215,${0.30 * sa})` : `rgba(180,220,255,${0.28 * sa})`;
+      g.lineWidth = 3.2;
+      g.beginPath(); g.moveTo(pts[s].x, pts[s].y);
+      for (let k = s + 1; k <= s + STEP && k < pts.length; k++) g.lineTo(pts[k].x, pts[k].y);
+      g.stroke();
+      g.strokeStyle = ring === 0 ? `rgba(255,232,244,${0.50 * sa})` : `rgba(228,244,255,${0.46 * sa})`;
+      g.lineWidth = 1.15;
+      g.beginPath(); g.moveTo(pts[s].x, pts[s].y);
+      for (let k = s + 1; k <= s + STEP && k < pts.length; k++) g.lineTo(pts[k].x, pts[k].y);
+      g.stroke();
+    }
+    g.shadowBlur = 0;
+    /* 星轨生长时，前端带一颗高光彗头（复刻原片 4–6s） */
+    if (grow < 0.995) {
+      const hp = ringPoint(ring, frontA, time);
+      if ((hp.z >= 0) === front) {
+        const d = dim(hp.x, hp.y);
+        const hs = 30 + 14 * Math.sin(time * 0.006 + ring);
+        g.globalAlpha = alpha * (1 - smooth(0.86, 1, grow)) * d;
+        g.drawImage(GLOW.white, hp.x - hs/2, hp.y - hs/2, hs, hs);
+        g.globalAlpha = alpha * 0.9 * (1 - smooth(0.86, 1, grow)) * d;
+        g.drawImage(STAR.white, hp.x - 12, hp.y - 12, 24, 24);
+        g.globalAlpha = 1;
+      }
+    }
+  }
+  /* 星轨点串：每个粒子按其在环上的角度错峰点亮（循序渐进、粒子逐个浮现），
+     刚点亮时带一次"点火"闪烁；取代原 growGate 的整体同时出现 */
+  const frontProg = smooth(0.02, 0.98, grow);
+  for (const p of ringPts) {
+    const start = RING_START[p.ring], dir = RING_DIR[p.ring];
+    let rel = ((p.a - start) * dir) / (Math.PI * 2);
+    rel -= Math.floor(rel);              // 归一化到 [0,1)
+    const lit = smooth(rel - 0.10, rel + 0.02, frontProg);
+    if (lit <= 0.012) continue;
+    const flash = lit >= 0.999 ? 1 : (1 + 1.5 * Math.exp(-(frontProg - rel) * 6));
+    const q = ringPoint(p.ring, p.a + time * 0.00018 * p.spd * 12, time);
+    if ((q.z >= 0) !== front) continue;
+    const depth = clamp(0.55 + q.z / 240, 0.25, 1);
+    const a = alpha * lit * flash * p.a0 * depth * (1.25 + 0.22 * Math.sin(time * 0.004 + p.a * 7)) * (1 + 0.28 * beat) * dim(q.x, q.y);
+    const tone = p.ring === 0 ? GLOW.pink : GLOW.ice;
+    const sz = p.sz * (0.8 + depth * 0.8) * 4.2;
+    g.globalAlpha = Math.min(1, a);
+    const py = q.y + p.off;
+    g.drawImage(tone, q.x - sz/2, py - sz/2, sz, sz);
+    if (p.a0 > 0.68 && depth > 0.50) {
+      const st = p.ring === 0 ? STAR.pink : STAR.ice;
+      const ss = sz * 1.6;
+      g.globalAlpha = a * 0.72;
+      g.drawImage(st, q.x - ss/2, py - ss/2, ss, ss);
+    }
+  }
+  g.restore();
+}
+
+let heartFillGrad = null;
+function buildHeartGrad() {
+  heartFillGrad = sctx.createLinearGradient(CX - 215, 45, CX + 215, 410);
+  heartFillGrad.addColorStop(0.00, "rgba(255,190,225,0.90)");
+  heartFillGrad.addColorStop(0.24, "rgba(255,148,202,0.84)");
+  heartFillGrad.addColorStop(0.50, "rgba(238,205,236,0.62)");
+  heartFillGrad.addColorStop(0.76, "rgba(165,220,255,0.80)");
+  heartFillGrad.addColorStop(1.00, "rgba(125,202,252,0.88)");
+}
+
+/* ---------- 水晶质感层 ----------
+   心形被读作一颗「心形宝石」：从底尖（亭部）向上放射切面棱线，
+   中部一条上拱腰线，左右瓣各一道抛光镜面反射带，轮廓内侧红/蓝色散，
+   轮廓上散布十字星芒，内部再埋少量冰裂包裹体。全部随心跳脉动。 */
+const CRYSTAL_RIBS = [];
+for (const tt of [0.30, 0.46, 0.62, 0.78, 1.22, 1.38, 1.54, 1.70]) {
+  CRYSTAL_RIBS.push({ t: tt * Math.PI, side: tt < 1 ? 1 : -1 });
+}
+const CRYSTAL_INC = [];
+{
+  let tries = 0;
+  while (CRYSTAL_INC.length < 11 && tries++ < 400) {
+    const x = rand(CX - 250, CX + 250), y = rand(30, 430);
+    if (!inHeart(x, y)) continue;
+    CRYSTAL_INC.push({ x, y, sz: rand(7, 20), a: rand(0.05, 0.14), tw: rand(0.8, 2.2), ph: Math.random() * 6.28 });
+  }
+}
+function drawSpecular(g, cx, cy, len, wid, ang, rgb, a) {
+  g.save();
+  g.translate(cx, cy); g.rotate(ang);
+  const gr = g.createLinearGradient(-len / 2, 0, len / 2, 0);
+  gr.addColorStop(0, `rgba(${rgb},0)`);
+  gr.addColorStop(0.32, `rgba(${rgb},${a})`);
+  gr.addColorStop(0.5, `rgba(${rgb},${a * 1.25})`);
+  gr.addColorStop(0.68, `rgba(${rgb},${a})`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr;
+  g.fillRect(-len / 2, -wid / 2, len, wid);
+  g.restore();
+}
+function drawCrystal(g, fill, bright, dimPhase, time, beat = 0) {
+  const gate = fill * bright * (1 - 0.78 * dimPhase);
+  if (gate < 0.012) return;
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  heartPath(g);
+  g.clip();
+
+  /* 1) 亭部放射棱线：从底尖向左右轮廓微弯发散 */
+  g.lineWidth = 0.9;
+  const tip0 = { x: CX, y: TIP_Y - 5 };
+  for (const f of CRYSTAL_RIBS) {
+    const p2 = heartXY(f.t, 0.99);
+    const p1 = { x: lerp(tip0.x, p2.x, 0.5), y: lerp(tip0.y, p2.y, 0.5) - 16 };
+    const gr = g.createLinearGradient(tip0.x, tip0.y, p2.x, p2.y);
+    gr.addColorStop(0, `rgba(255,242,251,${0.12 * gate})`);
+    gr.addColorStop(1, f.side < 0 ? `rgba(255,188,224,${0.06 * gate})` : `rgba(188,234,255,${0.06 * gate})`);
+    g.strokeStyle = gr;
+    g.beginPath(); g.moveTo(tip0.x, tip0.y);
+    g.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y); g.stroke();
+  }
+
+  /* 2) 腰线：左右对称的上拱弦，把宝石分成冠部/亭部 */
+  const gl = heartXY(0.40 * Math.PI, 0.99), gr2 = heartXY(1.60 * Math.PI, 0.99);
+  const gc = { x: CX, y: lerp(gl.y, gr2.y, 0.5) - 26 };
+  g.strokeStyle = `rgba(255,244,252,${0.13 * gate})`;
+  g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(gl.x, gl.y);
+  g.quadraticCurveTo(gc.x, gc.y, gr2.x, gr2.y); g.stroke();
+
+  /* 3) 抛光镜面反射带：左上粉白 + 右下冰蓝，带细白芯 */
+  const pulse = 1 + 0.18 * beat;
+  drawSpecular(g, CX - 118, 152, 172, 40, -0.55, "255,246,252", 0.085 * gate * pulse);
+  drawSpecular(g, CX - 110, 148, 118, 7, -0.55, "255,255,255", 0.11 * gate * pulse);
+  drawSpecular(g, CX + 108, 306, 158, 36, -0.60, "198,238,255", 0.075 * gate * pulse);
+  drawSpecular(g, CX + 102, 302, 104, 6, -0.60, "255,255,255", 0.09 * gate * pulse);
+
+  /* 4) 色散边缘：轮廓内侧红/蓝错位细线（棱镜色散） */
+  g.lineWidth = 0.9;
+  g.save(); g.translate(-1.4, 0);
+  heartPath(g); g.strokeStyle = `rgba(255,118,150,${0.11 * gate})`; g.stroke();
+  g.restore();
+  g.save(); g.translate(1.4, 0);
+  heartPath(g); g.strokeStyle = `rgba(118,200,255,${0.11 * gate})`; g.stroke();
+  g.restore();
+
+  /* 5) 轮廓十字星芒：8 个固定点，随时间闪 + 心跳增强 */
+  for (let i = 0; i < 8; i++) {
+    const t = (i / 8) * Math.PI * 2 + 0.14;
+    const p = heartXY(t, 0.985);
+    const fl = 0.5 + 0.5 * Math.sin(time * 0.004 + i * 1.7);
+    const a = gate * (0.08 + 0.24 * fl) * (0.6 + 0.4 * beat);
+    const ss = 9 + 13 * fl;
+    g.globalAlpha = a;
+    g.drawImage(STAR.white, p.x - ss / 2, p.y - ss / 2, ss, ss);
+  }
+  g.globalAlpha = 1;
+
+  /* 6) 内部冰裂包裹体：静止微光，极轻呼吸 */
+  for (const c of CRYSTAL_INC) {
+    const br = 0.6 + 0.4 * Math.sin(time * 0.0015 * c.tw + c.ph);
+    g.globalAlpha = gate * c.a * br * (1 + 0.5 * beat);
+    g.drawImage(GLOW.white, c.x - c.sz / 2, c.y - c.sz / 2, c.sz, c.sz);
+  }
+  g.restore();
+}
+function drawHeartBody(g, fill, bright, dimPhase, time, beat = 0) {
+  if (fill <= 0.005) return;
+  const pulse = 1 + 0.14 * beat;
+  const pulseStop = 1 + 0.10 * beat;
+  g.save();
+  heartPath(g);
+  g.clip();
+  if (bright > 0.01) {
+    g.globalAlpha = Math.min(1, fill * bright * 0.50 * pulse);
+    g.fillStyle = heartFillGrad;
+    g.fillRect(CX - 270, 10, 540, 450);
+    g.globalCompositeOperation = "lighter";
+    const hl = g.createRadialGradient(CX - 115, 125, 10, CX - 115, 125, 235);
+    hl.addColorStop(0, `rgba(255,238,250,${Math.min(1, 0.52 * fill * bright * pulseStop)})`);
+    hl.addColorStop(0.45, `rgba(255,185,225,${0.20 * fill * bright * pulseStop})`);
+    hl.addColorStop(1, "rgba(255,215,238,0)");
+    g.fillStyle = hl; g.fillRect(CX - 270, 10, 540, 450);
+    const hl2 = g.createRadialGradient(CX + 105, 250, 10, CX + 105, 250, 220);
+    hl2.addColorStop(0, `rgba(212,244,255,${Math.min(1, 0.44 * fill * bright * pulseStop)})`);
+    hl2.addColorStop(1, "rgba(185,232,255,0)");
+    g.fillStyle = hl2; g.fillRect(CX - 270, 10, 540, 450);
+    const hl3 = g.createRadialGradient(CX + 10, 145, 10, CX + 10, 145, 175);
+    hl3.addColorStop(0, `rgba(255,245,255,${0.20 * fill * bright})`);
+    hl3.addColorStop(1, "rgba(255,245,255,0)");
+    g.fillStyle = hl3; g.fillRect(CX - 270, 10, 540, 450);
+    for (const m of mist) {
+      g.globalAlpha = Math.min(1, fill * bright * m.a * 1.45 * pulse * (0.65 + 0.35 * Math.sin(time * 0.002 * m.tw + m.ph)));
+      const img = m.nx < -0.08 ? GLOW.pink : (m.nx > 0.08 ? GLOW.ice : GLOW.white);
+      g.drawImage(img, m.x - m.sz/2, m.y - m.sz/2, m.sz, m.sz);
+    }
+    /* 心尖强光爆点：原片满亮时最抓眼的一处 */
+    const tipPulse = 1 + 0.35 * beat;
+    const tip = g.createRadialGradient(CX, TIP_Y - 12, 2, CX, TIP_Y - 12, 92 * (1 + 0.18 * beat));
+    tip.addColorStop(0, `rgba(255,255,255,${Math.min(1, 0.92 * fill * bright * tipPulse)})`);
+    tip.addColorStop(0.25, `rgba(235,240,255,${0.45 * fill * bright * tipPulse})`);
+    tip.addColorStop(1, "rgba(210,230,255,0)");
+    g.globalAlpha = 1; g.fillStyle = tip; g.fillRect(CX - 110, TIP_Y - 120, 220, 220);
+    g.globalAlpha = Math.min(1, 0.85 * fill * bright * tipPulse);
+    const ts = 48 * (1 + 0.35 * beat);
+    g.drawImage(STAR.white, CX - ts/2, TIP_Y - 12 - ts/2, ts, ts);
+    g.globalAlpha = 1;
+  }
+  /* 暗场保留左深红 / 右深蓝的通透余辉，不是一块死灰 */
+  if (dimPhase > 0.01) {
+    g.globalCompositeOperation = "lighter";
+    const d1 = g.createRadialGradient(CX - 115, 185, 10, CX - 115, 185, 205);
+    d1.addColorStop(0, `rgba(128,36,68,${0.62 * dimPhase})`);
+    d1.addColorStop(1, "rgba(60,10,30,0)");
+    g.fillStyle = d1; g.fillRect(CX - 270, 10, 540, 450);
+    const d2 = g.createRadialGradient(CX + 110, 225, 10, CX + 110, 225, 205);
+    d2.addColorStop(0, `rgba(32,78,124,${0.60 * dimPhase})`);
+    d2.addColorStop(1, "rgba(12,35,65,0)");
+    g.fillStyle = d2; g.fillRect(CX - 270, 10, 540, 450);
+  }
+  g.restore();
+}
+
+function drawHeartRim(g, fill, bright, dimPhase, beat = 0) {
+  const a = Math.min(1, (0.20 * fill * bright + 0.13 * dimPhase) * (1 + 0.32 * beat));
+  if (a < 0.01) return;
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  const gr = g.createLinearGradient(CX - 240, 40, CX + 220, 430);
+  gr.addColorStop(0, "rgba(255,165,212,1)");
+  gr.addColorStop(0.5, "rgba(255,228,245,1)");
+  gr.addColorStop(1, "rgba(155,220,255,1)");
+  g.strokeStyle = gr;
+  g.globalAlpha = a;
+  g.lineWidth = 1.8;
+  g.shadowColor = "rgba(255,190,230,0.85)";
+  g.shadowBlur = 6 + 6 * beat;
+  heartPath(g); g.stroke();
+  g.restore();
+}
+
+function drawButterfly(g, spr, x, y, sz, rot, alpha) {
+  if (alpha <= 0.01) return;
+  g.save();
+  g.globalAlpha = alpha;
+  g.translate(x, y);
+  if (rot) g.rotate(rot);
+  g.drawImage(spr, -sz/2, -sz/2, sz, sz);
+  g.restore();
+}
+
+function drawHeartButterflies(g, T, fill, bright, dimPhase, time, beat = 0) {
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < heartB.length; i++) {
+    const b = heartB[i];
+    if (T < b.delay) continue;
+    const e = easeOut((T - b.delay) / b.dur);
+    const bx = b.tx + Math.sin(time * 0.0007 + b.phase) * b.drift
+             + Math.sin(time * 0.0019 + b.phase * 3.1) * b.drift * 0.55;
+    const by = b.ty + Math.cos(time * 0.0009 + b.phase) * b.drift
+             + Math.cos(time * 0.0022 + b.phase * 2.3) * b.drift * 0.50;
+    const u = 1 - e, px = u*u*b.startX + 2*u*e*b.midX + e*e*bx;
+    const py = u*u*b.startY + 2*u*e*b.midY + e*e*by;
+    const dx = px + b.bx * dimPhase;
+    const dy = py + b.by * dimPhase;
+    const phase = ((time * 0.001 * b.flapS + b.phase) % 1 + 1) % 1;
+    const f = Math.floor(phase * FLAP_PHASES) % FLAP_PHASES;
+    const tw = 0.72 + 0.28 * Math.sin(time * 0.0025 + b.phase);
+    const a = Math.min(1, (b.bright ? 0.85 : 0.50) * tw * smooth(4.6, 7.2, T) * (0.35 + 0.65 * Math.max(fill, smooth(b.delay, b.delay + 1.2, T))) * (1 - dimPhase * 0.68) * (0.20 + 0.80 * Math.max(bright, 0.10)) * (1 + 0.14 * beat));
+    const sz = b.size * (0.75 + 0.25 * bright) * (1 + 0.06 * beat);
+    drawButterfly(g, SPRITES[b.tint][f], dx, dy, sz, b.rot + Math.sin(time*0.0016+b.phase)*0.24, a);
+  }
+  for (const d of innerDust) {
+    const a = fill * d.a * (0.55 + 0.45 * Math.sin(time * 0.002 * d.tw + d.ph)) * (1 - dimPhase * 0.45);
+    if (a <= 0.02) continue;
+    g.globalAlpha = a * 0.85;
+    const img = d.nx < -0.1 ? GLOW.pink : (d.nx > 0.1 ? GLOW.ice : GLOW.white);
+    const s = d.r * 5;
+    g.drawImage(img, d.x - s/2, d.y - s/2, s, s);
+  }
+  const stars = [[CX-125,155,26,"pink"],[CX-45,135,18,"white"],[CX+115,205,22,"ice"],[CX+15,335,34,"white"],[CX-85,275,16,"pink"]];
+  for (let i = 0; i < stars.length; i++) {
+    const [x,y,s,tone] = stars[i];
+    const a = Math.min(1, fill * (0.45 + 0.35 * Math.sin(time * 0.002 + i)) * bright * (1 - dimPhase * 0.7) * (1 + 0.6 * beat));
+    g.globalAlpha = a;
+    g.drawImage(STAR[tone], x - s/2, y - s/2, s, s);
+  }
+  g.restore();
+}
+
+function drawEdgeBand(g, T, dimPhase, time) {
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < edgeB.length; i++) {
+    const b = edgeB[i];
+    if (T < b.delay) continue;
+    /* 阶段1：沿公共弧线聚成一股彗尾；阶段2：散开铺成心形轮廓 */
+    const s = clamp((T - b.delay) / 2.6, 0, 1) * b.flowSpan;
+    const u = 1 - s;
+    const fx = u*u*b.startX + 2*u*s*b.midX + s*s*b.flowEndX;
+    const fy = u*u*b.startY + 2*u*s*b.midY + s*s*b.flowEndY;
+    const k = smooth(b.delay + 1.3, b.delay + 3.1, T);
+    const px = lerp(fx, b.tx, k) + Math.sin(time * 0.0009 + b.phase) * 3.2
+             + Math.sin(time * 0.0021 + b.phase * 2.7) * 2.0;
+    const py = lerp(fy, b.ty, k) + Math.cos(time * 0.0011 + b.phase) * 3.2
+             + Math.cos(time * 0.0024 + b.phase * 1.9) * 2.0;
+    const sideW = 0.30 + 0.70 * Math.min(1, Math.abs(b.nx) * 1.5);
+    const spread = dimPhase * (0.28 + (i % 5) * 0.14) * sideW;
+    const dx = px + b.bx * spread;
+    const dy = py + b.by * spread;
+    const phase = ((time * 0.001 * b.flapS + b.phase) % 1 + 1) % 1;
+    const f = Math.floor(phase * FLAP_PHASES) % FLAP_PHASES;
+    const dimW = 1 - dimPhase * (1 - sideW) * 0.65;
+    const introGate = smooth(4.8, 6.8, T);
+    const rimBoost = 1 + 0.90 * smooth(3.3, 5.5, T) * (1 - smooth(7.0, 8.6, T));
+    const a = (0.82 + 0.18 * dimPhase) * (b.bright ? 1 : 0.82) * dimW * introGate * rimBoost * (0.72 + 0.28*Math.sin(time*0.003+b.phase));
+    drawButterfly(g, SPRITES[b.tint][f], dx, dy, b.size * (1 + dimPhase * 0.35) * (0.9 + 0.2 * introGate), b.rot + Math.sin(time*0.0017+b.phase)*0.22, Math.min(1, a));
+  }
+  g.restore();
+}
+
+function introXY(b, T, time) {
+  const flowT = clamp((T - 2.15) / 3.4, 0, 1);
+  const driftU = clamp(flowT - b.u * 0.45, 0, 1);
+  const flX = Math.sin(time * 0.0022 + b.phase) * (4 + 6 * b.u);
+  const flY = Math.cos(time * 0.0026 + b.phase * 1.7) * (4 + 6 * b.u);
+  let px = b.sx + (b.side < 0 ? 18 : 12) * driftU + flX;
+  let py = b.sy + (b.side < 0 ? -10 : 14) * driftU + flY;
+  const k = smooth(4.35 + b.u * 0.5, 6.1 + b.u * 0.4, T);
+  px = lerp(px, b.tx, k) + Math.sin(time * 0.001 + b.phase) * 2.5;
+  py = lerp(py, b.ty, k) + Math.cos(time * 0.0012 + b.phase) * 2.5;
+  return { x: px, y: py };
+}
+function drawIntro(g, T, time) {
+  const fade = 1 - smooth(5.1, 6.9, T);
+  if (fade <= 0.01 || T < 2.0) return;
+  const tt = time * 0.001;
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (const b of introB) {
+    if (T < b.delay) continue;
+    const appear = smooth(b.delay, b.delay + 0.42, T);
+    const P = introXY(b, T, time);
+    const P2 = introXY(b, T, time - 24);
+    const vx = P.x - P2.x, vy = P.y - P2.y;
+    const spd = Math.hypot(vx, vy);
+    /* 面朝飞行方向（蝶身头朝 -Y → 旋转 = atan2+π/2），快速时更贴，收尾回归个体姿态 */
+    const face = spd > 0.7 ? Math.atan2(vy, vx) + Math.PI / 2 : null;
+    const k = smooth(4.35 + b.u * 0.5, 6.1 + b.u * 0.4, T);
+    const settle = 1 - smooth(0.30, 0.85, k);
+    const align = 0.28 + 0.72 * settle;               // 飞行中 1.0，落定后 0.28
+    const wob = Math.sin(tt * 1.9 + b.phase) * 0.26;
+    const rot = face === null ? b.rot + wob
+      : face * align + (b.rot + wob) * (1 - align);
+    /* 滑翔起伏：真蝶飞行带轻微上下颠簸；bank 兼作起伏频率的个体差异 */
+    const glide = Math.sin(tt * (2.6 + b.bank * 3) + b.phase * 1.3) * b.glide;
+    const f = Math.floor((((tt * b.flapS + b.phase) % 1 + 1) % 1) * FLAP_PHASES) % FLAP_PHASES;
+    const a = fade * b.a0 * appear * (0.76 + 0.24 * Math.sin(time * 0.003 + b.phase));
+    drawButterfly(g, SPRITES[b.tint][f], P.x, P.y + glide, b.size, rot, Math.min(1, a));
+  }
+  g.restore();
+}
+
+/* 自由蝶群：多频漂移 + 按飞行方向侧身倾斜，制造灵动感 */
+function drawFreeButterflies(g, T, bright, dimPhase, time, beat) {
+  if (T < 2.4) return;
+  const tt = time * 0.001;
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (const b of freeB) {
+    if (T < b.delay) continue;
+    const appear = smooth(b.delay, b.delay + 1.2, T);
+    const x = b.x0 + Math.sin(tt*b.fx + b.ph)*b.ax + Math.sin(tt*b.fx*2.3 + b.ph2)*b.ax*0.22;
+    const y = b.y0 + Math.cos(tt*b.fy + b.ph2)*b.ay + Math.sin(tt*b.fy*1.7 + b.ph)*b.ay*0.18;
+    const vx = Math.cos(tt*b.fx + b.ph)*b.ax*b.fx + Math.cos(tt*b.fx*2.3 + b.ph2)*b.ax*0.22*b.fx*2.3;
+    const vy = -Math.sin(tt*b.fy + b.ph2)*b.ay*b.fy + Math.cos(tt*b.fy*1.7 + b.ph)*b.ay*0.18*b.fy*1.7;
+    const rot = clamp(Math.atan2(vy, vx) * 0.32, -0.85, 0.85) + Math.sin(tt*2.2 + b.ph)*0.15;
+    const f = Math.floor((((tt*b.flapS + b.ph) % 1 + 1) % 1) * FLAP_PHASES) % FLAP_PHASES;
+    const dimKeep = b.outer ? (1 - dimPhase * 0.25) : (1 - dimPhase * 0.7);
+    const a = appear * dimKeep * (0.26 + 0.22 * Math.max(bright, 0.25)) * (0.7 + 0.3*Math.sin(tt*3 + b.ph2)) * (1 + 0.2 * beat);
+    drawButterfly(g, SPRITES[b.tint][f], x, y, b.size, rot, Math.min(1, a));
+  }
+  g.restore();
+}
+
+/* 开场 0–2.6s：单只高亮白蝶从右下飞向左上，拖点状光尾 */
+function heroPos(T) {
+  if (T <= 1.8) {
+    const s = smooth(0, 1.8, T);
+    return { x: lerp(930, 700, s), y: lerp(425, 360, s) - Math.sin(s * Math.PI) * 10, rot: -0.12 };
+  }
+  const s = smooth(1.8, 2.55, T);
+  return { x: lerp(700, 645, s), y: lerp(360, 155, s), rot: -0.75 + s * 0.25 };
+}
+function drawOpeningHero(g, T, time) {
+  if (T > 3.0) return;
+  const life = (1 - smooth(2.45, 2.95, T)) * smooth(0, 0.22, T);
+  if (life <= 0.01) return;
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (let k = 1; k <= 26; k++) {
+    const p = heroPos(Math.max(0, T - k * 0.042));
+    const a = life * (1 - k / 27) * 1.0;
+    const sz = 4 + (1 - k/27) * 4;
+    g.globalAlpha = a;
+    g.drawImage(GLOW.white, p.x - sz*2, p.y - sz*2, sz*4, sz*4);
+    if (k % 2 === 0) {
+      g.globalAlpha = a * 0.9;
+      g.drawImage(STAR.white, p.x - 5, p.y - 5, 10, 10);
+    }
+  }
+  g.globalAlpha = 1;
+  const p = heroPos(T);
+  const f = Math.floor((((time * 0.004 + 0.2) % 1 + 1) % 1) * FLAP_PHASES) % FLAP_PHASES;
+  g.globalAlpha = life * 0.32;
+  g.drawImage(GLOW.white, p.x - 54, p.y - 54, 108, 108);
+  drawButterfly(g, SPRITES.white[f], p.x, p.y, 84, p.rot, life * 0.98);
+  g.restore();
+}
+
+function drawHeroes(g, T, time) {
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (const h of heroes) {
+    const life = smooth(h.t0, h.t0 + 1.2, T) * (1 - smooth(h.t1 - 1.2, h.t1, T));
+    if (life <= 0.01) continue;
+    const x = h.x0 + Math.sin(time * 0.00025 * h.fx * 10 + h.ph) * h.ampX - (T - h.t0) * 14;
+    const y = h.y0 + Math.cos(time * 0.0003 * h.fy * 10 + h.ph) * h.ampY;
+    const f = Math.floor(((time * 0.0038 + h.ph) % 1 + 1) % 1 * FLAP_PHASES) % FLAP_PHASES;
+    h.trail.push({ x, y });
+    if (h.trail.length > 22) h.trail.shift();
+    for (let i = 0; i < h.trail.length - 1; i++) {
+      const p = h.trail[i], q = h.trail[i+1];
+      g.globalAlpha = life * (i / h.trail.length) * 0.42;
+      g.strokeStyle = h.tint === "pink" ? "#ffb8da" : "#c8ebff";
+      g.lineWidth = 1 + (i / h.trail.length) * 2;
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+    }
+    g.globalAlpha = life * 0.24;
+    const gl = h.tint === "pink" ? GLOW.pink : GLOW.ice;
+    g.drawImage(gl, x - h.size*0.9, y - h.size*0.9, h.size*1.8, h.size*1.8);
+    drawButterfly(g, SPRITES[h.tint][f], x, y, h.size, Math.sin(time*0.001+h.ph)*0.25, life * 0.95);
+  }
+  g.restore();
+}
+
+/* ---------- 心底发光放射光丝（借鉴参考图：底尖"涌泉"向四周喷发的弯曲光丝） ---------- */
+const BURST_N = 72;
+const BURST = (() => {
+  const arr = [];
+  for (let i = 0; i < BURST_N; i++) {
+    const side = (i % 2 === 0) ? -1 : 1;
+    const k = Math.floor(i / 2) / (BURST_N / 2 - 1);   // 0..1
+    /* 角度从竖直散开：越靠外侧越水平，越靠内侧越竖直 */
+    const phi = side * (0.05 + Math.pow(k, 0.72) * 1.42);
+    arr.push({
+      phi,
+      len: 0.55 + 0.45 * Math.pow(prand(i * 5 + 1), 0.72),   // 相对长度
+      bulge: 0.2 + 0.34 * prand(i * 5 + 2),                   // 外凸弧度（更外抛）
+      w: 0.5 + 1.25 * prand(i * 5 + 3),                       // 线宽
+      ph: prand(i * 5 + 4) * 6.28,                            // 摆动相位
+      sp: 0.5 + prand(i * 5 + 5) * 1.15,                      // 摆动速度
+      a0: 0.4 + 0.55 * prand(i * 5 + 6),                       // 基础亮度
+      pink: prand(i * 5 + 7) < 0.5,
+      /* 珠串：4~6 颗小圆珠沿路径分布，每颗独立闪烁 */
+      beads: (() => {
+        const nb = 4 + Math.floor(prand(i * 5 + 8) * 3);       // 4~6 颗
+        const list = [];
+        for (let j = 0; j < nb; j++) {
+          /* 珠距沿 s 递增（靠外更疏），起始略离涌泉口 */
+          list.push({
+            u: 0.14 + (j / (nb - 1)) * (0.78 + 0.06 * prand(i * 5 + 9 + j)),
+            r: 1.1 + 1.5 * prand(i * 5 + 12 + j),               // 半径
+            sp: 0.7 + prand(i * 5 + 16 + j) * 1.5,              // 闪烁速度
+            ph: prand(i * 5 + 20 + j) * 6.28                    // 闪烁相位
+          });
+        }
+        return list;
+      })()
+    });
+  }
+  return arr;
+})();
+
+function drawTipBurst(g, fill, bright, dimPhase, time, beat = 0) {
+  const appear = fill * (1 - 0.84 * dimPhase);
+  if (appear <= 0.02) return;
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  const tx = CX, ty = TIP_Y - 6 + 3 * beat;
+  /* 脉冲强度：最近一次光丝脉冲的包络，用于涌泉亮核过载 */
+  let pulseCore = 0;
+  for (const p of FX.pulses) {
+    const pa = FX.fxNow - p.t0;
+    if (pa <= p.dur) { const pu = clamp(pa / p.dur, 0, 1); pulseCore = Math.max(pulseCore, (1 - pu) * (1 - pu)); }
+  }
+  FX.pulses = FX.pulses.filter(p => FX.fxNow - p.t0 <= p.dur);
+  const coreBoost = Math.min(0.6, pulseCore * 0.6);
+  /* 涌泉口亮核：底尖强发光源 */
+  const core = g.createRadialGradient(tx, ty, 1, tx, ty, 48 + 22 * pulseCore);
+  core.addColorStop(0, `rgba(255,255,255,${Math.min(1, 0.95 * appear + coreBoost)})`);
+  core.addColorStop(0.35, `rgba(255,238,250,${0.42 * appear + 0.2 * pulseCore})`);
+  core.addColorStop(1, "rgba(255,238,250,0)");
+  g.fillStyle = core;
+  g.fillRect(tx - 56 - 30 * pulseCore, ty - 56 - 30 * pulseCore, 112 + 60 * pulseCore, 112 + 60 * pulseCore);
+  /* 放射光丝：抛物线扇形，逐条渐变到端点透明 */
+  const baseLen = 330 * (1 + 0.055 * beat);
+  for (const b of BURST) {
+    const sway = Math.sin(time * 0.001 * b.sp + b.ph) * 0.05;
+    const phi = b.phi + sway;
+    const L = baseLen * b.len * (0.92 + 0.08 * Math.sin(time * 0.0016 + b.ph));
+    const ex = tx + Math.sin(phi) * L;
+    const ey = ty - Math.cos(phi) * L;
+    const cpx = tx + Math.sin(phi) * L * (0.5 + b.bulge);
+    const cpy = ty - Math.cos(phi) * L * 0.34 + 16;
+    const col = b.pink ? "255,206,232" : "204,232,255";
+    const grad = g.createLinearGradient(tx, ty, ex, ey);
+    grad.addColorStop(0, `rgba(255,252,255,${appear * b.a0})`);
+    grad.addColorStop(0.55, `rgba(${col},${appear * b.a0 * 0.5})`);
+    grad.addColorStop(1, `rgba(${col},0)`);
+    /* 光晕层 */
+    g.strokeStyle = grad;
+    g.lineWidth = b.w * 3.4;
+    g.lineCap = "round";
+    g.globalAlpha = 0.3;
+    g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(cpx, cpy, ex, ey); g.stroke();
+    /* 核心亮丝 */
+    g.globalAlpha = 1;
+    g.lineWidth = b.w;
+    g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(cpx, cpy, ex, ey); g.stroke();
+    /* 发光小圆珠：沿抛物线路径插值，逐颗独立闪烁（像参考图的珠串） */
+    for (const bd of b.beads) {
+      const s = bd.u;
+      const is = 1 - s;
+      const bx = is * is * tx + 2 * is * s * cpx + s * s * ex;
+      const by = is * is * ty + 2 * is * s * cpy + s * s * ey;
+      /* 越靠端点的珠子随丝尾一起淡出 */
+      const tail = 1 - Math.pow(s, 3.2);
+      const tw = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(time * 0.0024 * bd.sp + bd.ph));
+      const a = appear * b.a0 * tail * tw * (0.7 + 0.3 * bright);
+      if (a <= 0.02) continue;
+      const r = bd.r * (1 + 0.18 * Math.sin(time * 0.003 * bd.sp + bd.ph));
+      /* 外光晕 */
+      const halo = g.createRadialGradient(bx, by, 0, bx, by, r * 3.6);
+      halo.addColorStop(0, `rgba(${col},${a * 0.5})`);
+      halo.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = halo;
+      g.fillRect(bx - r * 3.6, by - r * 3.6, r * 7.2, r * 7.2);
+      /* 亮核 */
+      g.fillStyle = `rgba(255,255,255,${Math.min(1, a * 1.5)})`;
+      g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.fill();
+      g.fillStyle = `rgba(${col},${a * 0.85})`;
+      g.beginPath(); g.arc(bx, by, r * 0.58, 0, Math.PI * 2); g.fill();
+    }
+  }
+  /* 光丝能量脉冲：点击后沿光丝推进的亮锋（逐丝错峰），锋后拖一段高亮芯 + 锋前珠串过载 */
+  for (const p of FX.pulses) {
+    const age = FX.fxNow - p.t0;
+    if (age > p.dur || age < 0) continue;
+    const u = clamp(age / p.dur, 0, 1);
+    const env = (1 - u) * (1 - u);
+    for (const b of BURST) {
+      const du = clamp((u - b.ph * 0.11) * 1.45, 0.02, 1);
+      const is = 1 - du;
+      /* 逐丝重算端点/控制点：与主绘制同一参数方程，保证亮锋贴合光丝 */
+      const sway = Math.sin(time * 0.001 * b.sp + b.ph) * 0.05;
+      const phi = b.phi + sway;
+      const L = baseLen * b.len;
+      const ex = tx + Math.sin(phi) * L;
+      const ey = ty - Math.cos(phi) * L;
+      const cpx = tx + Math.sin(phi) * L * (0.5 + b.bulge);
+      const cpy = ty - Math.cos(phi) * L * 0.34 + 16;
+      /* 锋点：光丝抛物线在 du 处取值 */
+      const is2 = is * is, s2 = du * du;
+      const fx2 = is2 * tx + 2 * is * du * cpx + s2 * ex;
+      const fy2 = is2 * ty + 2 * is * du * cpy + s2 * ey;
+      /* 锋后高亮芯 */
+      g.globalAlpha = Math.min(1, env * appear * 1.05);
+      g.strokeStyle = "rgba(255,255,255,0.92)";
+      g.lineWidth = b.w * 2.2 + 1.2; g.lineCap = "round";
+      g.beginPath();
+      const SEG = 12;
+      for (let k = 0; k <= SEG; k++) {
+        const ss = clamp(du - 0.15 + (k / SEG) * 0.17, 0, 1);
+        const ii = (1 - ss) * (1 - ss), ss2 = ss * ss;
+        const px = ii * tx + 2 * (1 - ss) * ss * cpx + ss2 * ex;
+        const py = ii * ty + 2 * (1 - ss) * ss * cpy + ss2 * ey;
+        if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.stroke();
+      /* 锋点头 */
+      const rr = b.w * 2.1 + 5;
+      const halo = g.createRadialGradient(fx2, fy2, 0, fx2, fy2, rr * 2.6);
+      halo.addColorStop(0, `rgba(255,255,255,${Math.min(1, 0.95 * env * appear)})`);
+      halo.addColorStop(0.45, `rgba(255,232,248,${0.4 * env * appear})`);
+      halo.addColorStop(1, "rgba(255,232,248,0)");
+      g.fillStyle = halo;
+      g.globalAlpha = 1;
+      g.fillRect(fx2 - rr * 2.6, fy2 - rr * 2.6, rr * 5.2, rr * 5.2);
+      /* 锋前珠串过载 */
+      for (const bd of b.beads) {
+        const d = Math.abs(bd.u - du);
+        if (d > 0.16) continue;
+        const s = bd.u, ii = 1 - s;
+        const bx = ii * ii * tx + 2 * ii * s * cpx + s * s * ex;
+        const by = ii * ii * ty + 2 * ii * s * cpy + s * s * ey;
+        const boost = 1 - d / 0.16;
+        const rr2 = bd.r * (2.1 + boost * 1.6);
+        const hb = g.createRadialGradient(bx, by, 0, bx, by, rr2 * 2.6);
+        hb.addColorStop(0, `rgba(255,255,255,${0.9 * boost * env * appear})`);
+        hb.addColorStop(1, `rgba(255,232,248,0)`);
+        g.fillStyle = hb;
+        g.fillRect(bx - rr2 * 2.6, by - rr2 * 2.6, rr2 * 5.2, rr2 * 5.2);
+      }
+    }
+  }
+  g.globalAlpha = 1;
+  g.restore();
+}
+
+function drawText(g, T) {
+  const a = smooth(17.3, 18.5, T) * (1 - smooth(21.4, 22.5, T));
+  if (a <= 0.005) return;
+  g.save();
+  g.globalAlpha = a;
+  g.font = '400 24px "Noto Serif SC", "Songti SC", "SimSun", serif';
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.shadowColor = "rgba(255,210,235,0.85)"; g.shadowBlur = 14;
+  g.fillStyle = "rgba(255,248,252,0.96)";
+  g.fillText(CONFIG.text, CX, 232);
+  g.shadowBlur = 0;
+  g.fillText(CONFIG.text, CX, 232);
+  g.restore();
+}
+
+function drawRipples(g) {
+  if (!FX.rips.length) return;
+  const alive = [];
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  for (const r of FX.rips) {
+    const age = FX.fxNow - r.t0;
+    if (age > r.dur) continue;
+    if (age < 0) { alive.push(r); continue; }
+    alive.push(r);
+    const u = age / r.dur;
+    const rad = r.r0 + (r.max - r.r0) * easeOut(u);
+    const a = Math.pow(1 - u, 1.25) * r.a0;      // 更缓的衰减，大半径仍清晰
+    const ry = rad * 0.33;                       // 透视压扁：涟漪落在"水面平面"上
+    /* 全屏光波：从点击点向外填满画面的柔和光晕，扩散至整幅 */
+    if (r.wash) {
+      const wry = rad * 0.66;
+      const wg = g.createRadialGradient(r.x, r.y, 0, r.x, r.y, rad);
+      wg.addColorStop(0, `rgba(${r.col},${a * 0.55})`);
+      wg.addColorStop(0.55, `rgba(${r.col},${a * 0.22})`);
+      wg.addColorStop(1, `rgba(${r.col},0)`);
+      g.globalAlpha = 1;
+      g.fillStyle = wg;
+      g.save();
+      g.translate(r.x, r.y); g.scale(1, wry / rad); g.translate(-r.x, -r.y);
+      g.fillRect(r.x - rad, r.y - rad, rad * 2, rad * 2);
+      g.restore();
+      continue;
+    }
+    /* 主涟漪环：越远越细、越淡 */
+    g.globalAlpha = a;
+    g.strokeStyle = `rgba(${r.col},1)`;
+    g.lineWidth = lerp(5.4, 1.1, u);
+    g.beginPath(); g.ellipse(r.x, r.y, rad, ry, 0, 0, Math.PI * 2); g.stroke();
+    /* 环内辉光带：让涟漪像一层能量薄雾扩散 */
+    g.globalAlpha = a * 0.5;
+    g.lineWidth = lerp(15, 4, u);
+    g.beginPath(); g.ellipse(r.x, r.y, rad * 0.94, ry * 0.94, 0, 0, Math.PI * 2); g.stroke();
+    /* 内侧次环 */
+    g.globalAlpha = a * 0.62;
+    g.lineWidth = lerp(2.0, 0.6, u);
+    g.beginPath(); g.ellipse(r.x, r.y, rad * 0.66, ry * 0.66, 0, 0, Math.PI * 2); g.stroke();
+    /* 掠过水面时被水波"咬碎"的高光 */
+    if (r.y > 150) {
+      g.globalAlpha = a * 0.9;
+      g.strokeStyle = "rgba(255,255,255,1)";
+      g.lineWidth = lerp(2.8, 0.9, u);
+      for (let k = 0; k < 3; k++) {
+        const ang = k * 2.09 + 0.6 + u * 1.5;
+        const px = r.x + Math.cos(ang) * rad * 0.97;
+        const py = r.y + Math.sin(ang) * ry * 0.97;
+        g.beginPath();
+        g.moveTo(px - Math.cos(ang) * (14 + 26 * (1 - u)), py);
+        g.lineTo(px + Math.cos(ang) * (14 + 26 * (1 - u)), py);
+        g.stroke();
+      }
+    }
+  }
+  g.globalAlpha = 1;
+  g.restore();
+  FX.rips = alive;
+}
+
+function drawWater(g, time, bright, dimPhase) {
+  const rh = CONFIG.DH - WATER;
+  g.save();
+  g.fillStyle = "#010104";
+  g.fillRect(0, WATER, CONFIG.DW, rh);
+  g.globalCompositeOperation = "lighter";
+  const slices = 58;                       // 更密的纵向切片
+  const srcSpan = WATER - 8;
+  const srcTop = 8;
+  for (let i = 0; i < slices; i++) {
+    const t0 = i / slices, t1 = (i + 1) / slices;
+    const dy = WATER + t0 * rh;
+    const dh = rh / slices + 0.3;
+    const sy = srcTop + (1 - t1) * srcSpan;
+    const sh = (t1 - t0) * srcSpan;
+    const depth = 1 - t0;
+    /* 更大的横向错动：双层正弦 + 伪随机，把倒影"打碎"成波光（速度×1.8，更活跃） */
+    const wobble = Math.sin(i * 0.72 + time * 0.0040) * (3 + t0 * 16)
+                 + Math.sin(i * 1.9 - time * 0.0026) * (2 + t0 * 9)
+                 + (Math.sin(i * 4.7 + time * 0.0058) * (1 + t0 * 5));
+    g.globalAlpha = (0.9 * Math.pow(depth, 0.7)) * (0.5 + 0.5 * bright);
+    g.drawImage(waterSrc, 0, sy, CONFIG.DW, sh, wobble, dy, CONFIG.DW, dh);
+  }
+  /* 中心垂直白光柱：柔和叠加，不出现硬边矩形 */
+  const col = g.createLinearGradient(CX - 55, 0, CX + 55, 0);
+  col.addColorStop(0, "rgba(255,255,255,0)");
+  col.addColorStop(0.45, "rgba(255,225,245,0.11)");
+  col.addColorStop(0.5, "rgba(255,255,255,0.19)");
+  col.addColorStop(0.55, "rgba(200,235,255,0.11)");
+  col.addColorStop(1, "rgba(255,255,255,0)");
+  g.globalAlpha = bright * (1 - dimPhase * 0.5);
+  g.fillStyle = col; g.fillRect(CX - 55, WATER, 110, rh);
+  /* 波光粼粼：细密短横光斑（固定位置 + 时间闪烁，个别光斑忽明忽暗） */
+  g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 430; i++) {
+    const yy = Math.pow(prand(i * 7 + 1), 0.78);
+    const y = WATER + 2 + yy * rh;
+    const depth = 1 - yy;
+    const x0 = -80 + prand(i * 7 + 2) * 1220;
+    const len = (30 + prand(i * 7 + 3) * 200) * (0.55 + depth * 0.95);
+    const yj = (prand(i * 7 + 4) - 0.5) * 2.8;
+    /* 闪烁：不同光斑不同相位/速度；强度大的光斑忽明忽暗，小的近乎稳定 */
+    const tw = prand(i * 7 + 5);                 // 0~1 闪烁强度
+    const sp = 0.8 + prand(i * 7 + 6) * 2.6;     // 闪烁速度
+    const ph = prand(i * 7 + 7) * 6.28;          // 相位
+    const flick = 1 - tw + tw * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 0.002 * sp + ph)));
+    g.globalAlpha = (0.2 + 0.5 * prand(i * 7 + 8)) * Math.pow(depth, 0.85)
+                    * (0.55 + 0.45 * bright) * flick;
+    g.strokeStyle = prand(i * 7 + 9) < 0.5 ? "rgba(255,190,225,1)" : "rgba(185,225,255,1)";
+    g.lineWidth = 0.6 + 0.55 * prand(i * 7 + 10);
+    g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + len, y + yj); g.stroke();
+  }
+  /* 贴水线的连续碎光带：固定位置 + 同步闪烁（复刻原片最亮一层） */
+  for (let i = 0; i < 130; i++) {
+    const yy = Math.pow(prand(i * 13 + 40), 1.6) * 0.34;
+    const y = WATER + 2 + yy * rh;
+    const depth = 1 - yy;
+    const x0 = -60 + prand(i * 13 + 41) * 1210;
+    const len = (16 + prand(i * 13 + 42) * 74) * (0.5 + depth * 0.9);
+    const tw = prand(i * 13 + 43);
+    const sp = 1.0 + prand(i * 13 + 44) * 2.8;
+    const ph = prand(i * 13 + 45) * 6.28;
+    const flick = 1 - tw + tw * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * 0.0024 * sp + ph)));
+    g.globalAlpha = (0.3 + 0.45 * prand(i * 13 + 46)) * depth * (0.5 + 0.5 * bright) * flick;
+    g.strokeStyle = prand(i * 13 + 47) < 0.55 ? "rgba(255,205,232,1)" : "rgba(200,230,255,1)";
+    g.lineWidth = 0.8 + 0.4 * prand(i * 13 + 48);
+    g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + len, y + (prand(i * 13 + 49) - 0.5) * 1.6); g.stroke();
+  }
+  g.globalAlpha = 0.16 * (0.5 + 0.5 * bright);
+  g.strokeStyle = "rgba(255,230,245,0.7)"; g.lineWidth = 0.8;
+  g.beginPath(); g.moveTo(0, WATER); g.lineTo(CONFIG.DW, WATER); g.stroke();
+  /* 底部横向波浪光带（借鉴参考图：平滑发光曲线横贯水面，缓慢起伏） */
+  g.globalCompositeOperation = "lighter";
+  for (let wb = 0; wb < 3; wb++) {
+    const wbase = WATER + 6 + wb * 15;
+    const amp = 2.6 + wb * 2.2;
+    const drift = time * (0.0011 + wb * 0.0003);
+    g.strokeStyle = wb % 2 ? `rgba(200,232,255,${0.34 * (0.4 + 0.6 * bright)})`
+                          : `rgba(255,214,236,${0.34 * (0.4 + 0.6 * bright)})`;
+    g.lineWidth = 1.3 - wb * 0.22;
+    g.beginPath();
+    for (let x = -20; x <= CONFIG.DW + 20; x += 8) {
+      const y = wbase
+        + Math.sin(x * 0.011 + drift + wb * 1.7) * amp
+        + Math.sin(x * 0.023 - drift * 0.65 + wb) * amp * 0.42;
+      if (x === -20) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  const fade = g.createLinearGradient(0, WATER, 0, CONFIG.DH);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(0.6, "rgba(0,0,0,0.14)");
+  fade.addColorStop(1, "rgba(0,0,0,0.48)");
+  g.fillStyle = fade; g.fillRect(0, WATER, CONFIG.DW, rh);
+  g.restore();
+}
+
+/* 开场白蝶在水面的竖向碎光倒影（复刻原片 0–2s） */
+function drawHeroReflect(g, T) {
+  if (T > 3.0) return;
+  const life = (1 - smooth(2.45, 2.95, T)) * smooth(0, 0.22, T);
+  if (life <= 0.01) return;
+  const p = heroPos(T);
+  const rh = CONFIG.DH - WATER;
+  const gr = g.createLinearGradient(0, WATER, 0, CONFIG.DH);
+  gr.addColorStop(0, `rgba(235,245,255,${0.45 * life})`);
+  gr.addColorStop(0.55, `rgba(210,230,255,${0.18 * life})`);
+  gr.addColorStop(1, "rgba(210,230,255,0)");
+  g.save(); g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 26; i++) {
+    const y = WATER + 2 + i * (rh / 26);
+    const wob = Math.sin(i * 1.3 + T * 3) * (2 + i * 0.5);
+    g.globalAlpha = 1 - i / 26;
+    g.fillStyle = gr;
+    g.fillRect(p.x - 16 + wob, y, Math.max(4, 32 - i * 0.6), 2.2);
+  }
+  g.restore();
+}
+
+function renderScene(T, frozen, elapsed) {
+  const time = frozen ? T * 1000 : elapsed;
+  const fill = smooth(6.4, 8.0, T);
+  const dimPhase = smooth(16.5, 18.0, T) * (1 - smooth(21.9, 23.3, T));
+  const bright = fill * (1 - 0.88 * dimPhase);
+  const beat = heartbeat(T);
+  const ringGrow = smooth(3.85, 6.15, T);
+  const ringA = smooth(3.85, 5.2, T) * (0.88 + 0.12 * Math.sin(time * 0.001));
+
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.fillStyle = "#000";
+  sctx.fillRect(0, 0, CONFIG.DW, CONFIG.DH);
+
+  drawSky(sctx, time);
+  drawCurtain(sctx, time, bright);
+  drawMotes(sctx, time, bright, "far");
+  drawRing(sctx, time, false, ringA * 0.85, ringGrow, beat);
+  /* 心跳缩放：以心体中心为支点，心体/轮廓/心内蝶同步搏动 */
+  const kickAge = time - FX.kickT;
+  const kick = (kickAge >= 0 && kickAge < 1400) ? 0.055 * Math.exp(-kickAge / 300) * Math.cos(kickAge / 82) : 0;
+  const hs = 1 + 0.026 * beat + kick;
+  sctx.save();
+  sctx.translate(CX, 235); sctx.scale(hs, hs); sctx.translate(-CX, -235);
+  /* 长按扭转：整颗心绕竖直轴转向，横向透视收窄（可逆） */
+  if (Math.abs(FX.twist) > 0.0004) {
+    sctx.translate(CX, 0); sctx.scale(Math.cos(FX.twist), 1); sctx.translate(-CX, 0);
+  }
+  drawHeartBody(sctx, fill, bright, dimPhase, time, beat);
+  drawCrystal(sctx, fill, bright, dimPhase, time, beat);
+  drawHeartRim(sctx, fill, bright, dimPhase, beat);
+  drawHeartButterflies(sctx, T, fill, bright, dimPhase, time, beat);
+  drawEdgeBand(sctx, T, dimPhase, time);
+  drawFreeButterflies(sctx, T, bright, dimPhase, time, beat);
+  sctx.restore();
+  drawIntro(sctx, T, time);
+  drawRing(sctx, time, true, ringA * 1.35, ringGrow, beat, true);
+  drawOpeningHero(sctx, T, time);
+  drawHeroes(sctx, T, time);
+  drawMotes(sctx, time, bright, "near");
+  /* 心底放射光丝：在水面快照前绘制，使其一并落入倒影 */
+  drawTipBurst(sctx, fill, bright, dimPhase, time, beat);
+  /* 点击涟漪：同样在水面快照前，可被倒影 */
+  drawRipples(sctx);
+  drawText(sctx, T);
+
+  /* 先把上半幅场景快照，再生成水面倒影 */
+  wctx.setTransform(1, 0, 0, 1, 0, 0);
+  wctx.clearRect(0, 0, CONFIG.DW, CONFIG.DH);
+  wctx.drawImage(scene, 0, 0);
+  drawWater(sctx, time, bright, dimPhase);
+  drawHeroReflect(sctx, T);
+}
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  stage.width = Math.round(W * DPR); stage.height = Math.round(H * DPR);
+  scale = Math.min(W / CONFIG.DW, H / CONFIG.DH);
+  ox = (W - CONFIG.DW * scale) / 2;
+  oy = (H - CONFIG.DH * scale) / 2;
+  scene.width = waterSrc.width = CONFIG.DW;
+  scene.height = waterSrc.height = CONFIG.DH;
+  buildHeartGrad();
+  buildParticles();
+}
+resize();
+
+const params = new URLSearchParams(location.search);
+const forcedT = parseFloat(params.get("t"));
+const frozen = !isNaN(forcedT);
+let startTime = performance.now();
+let paused = false, pauseAt = 0;
+const pauseBtn = document.getElementById("pauseBtn");
+document.getElementById("replayBtn").addEventListener("click", () => {
+  startTime = performance.now(); paused = false; pauseBtn.textContent = "暂停";
+});
+pauseBtn.addEventListener("click", () => {
+  if (frozen) return;
+  paused = !paused;
+  if (paused) pauseAt = performance.now();
+  else startTime += performance.now() - pauseAt;
+  pauseBtn.textContent = paused ? "继续" : "暂停";
+});
+if (frozen) pauseBtn.style.display = "none";
+window.addEventListener("resize", () => { resize(); if (frozen) frame(performance.now()); });
+
+/* ---------- 交互：点击涟漪 / 光丝脉冲 / 长按扭转 ---------- */
+const stageEl = document.getElementById("stage");
+let hintHidden = false;
+function hideHint() {
+  if (hintHidden) return; hintHidden = true;
+  const h = document.getElementById("hint");
+  if (h) { h.style.opacity = "0"; setTimeout(() => h.remove(), 1400); }
+}
+function toScene(e) {
+  const rect = stageEl.getBoundingClientRect();
+  return { x: (e.clientX - rect.left - ox) / scale, y: (e.clientY - rect.top - oy) / scale };
+}
+stageEl.addEventListener("pointerdown", (e) => {
+  if (frozen) return;
+  FX.pressed = true; FX.longFired = false;
+  FX.pressT = FX.fxNow; FX.pressX = e.clientX; FX.pressY = e.clientY;
+});
+stageEl.addEventListener("pointerup", (e) => {
+  if (frozen || !FX.pressed) return;
+  FX.pressed = false;
+  if (!FX.longFired) {
+    const sc = toScene(e);
+    spawnClickFX(sc.x, sc.y);
+    hideHint();
+  }
+});
+stageEl.addEventListener("pointercancel", () => { FX.pressed = false; FX.longFired = false; });
+stageEl.addEventListener("pointerleave", () => { if (!FX.longFired) { FX.pressed = false; } });
+
+function frame(now) {
+  const elapsed = frozen ? forcedT * 1000 : (paused ? pauseAt - startTime : now - startTime);
+  const T = frozen ? forcedT : (elapsed / 1000) % CONFIG.loopDuration;
+  FX.fxNow = paused ? pauseAt : now;
+  /* 长按 ≥260ms 触发扭转，按住期间持续加速到上限；松手即清零目标并回弹 */
+  if (!FX.pressed) FX.longFired = false;
+  if (FX.pressed && !FX.longFired && FX.fxNow - FX.pressT > 260) FX.longFired = true;
+  const dt = Math.min(40, now - (FX._last || now));
+  FX._last = now;
+  if (FX.longFired) FX.twistTarget = Math.min(0.82, FX.twistTarget + 0.00030 * dt);
+  else FX.twistTarget = 0;
+  FX.twist += (FX.twistTarget - FX.twist) * 0.10;
+  renderScene(T, frozen, elapsed);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(scene, ox, oy, CONFIG.DW * scale, CONFIG.DH * scale);
+  if (!frozen) requestAnimationFrame(frame);
+}
+if (frozen) frame(performance.now()); else requestAnimationFrame(frame);
+</script>
+</body>
+</html>

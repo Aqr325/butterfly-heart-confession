@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>跨年告白 · 23:50</title>
+<meta name="description" content="12月31日 23:50 有一句想对你说的话" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --night-1: #0b1026;
+    --night-2: #191b3e;
+    --night-3: #2b1b4e;
+    --gold: #f5d78e;
+    --gold-soft: #ffe9bd;
+    --rose: #ff6f91;
+    --rose-deep: #e8657f;
+    --ink: #f7f3ea;
+    --ink-soft: #b8b3d0;
+    --line: rgba(245, 215, 142, 0.35);
+    --serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    background: radial-gradient(125% 95% at 50% 0%, var(--night-3) 0%, var(--night-2) 45%, var(--night-1) 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- 星空 ---------- */
+  #stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .star {
+    position: absolute;
+    border-radius: 50%;
+    background: #fff;
+    opacity: .45;
+    animation: twinkle var(--tw, 3.2s) ease-in-out infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: .12; transform: scale(.75); }
+    50%      { opacity: .9;  transform: scale(1.25); }
+  }
+
+  /* ---------- 粒子爱心光流（23:50 解锁后显现） ---------- */
+  #heartBg {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    z-index: 1; opacity: 0; pointer-events: none;
+    transition: opacity 1.8s ease;
+  }
+  #heartBg.on { opacity: 1; }
+  .heart-scrim {
+    position: fixed; inset: 0; z-index: 2; pointer-events: none;
+    background: radial-gradient(ellipse 36% 30% at 50% 46%,
+      rgba(5, 6, 12, 0.80) 0%, rgba(5, 6, 12, 0.44) 55%, transparent 100%);
+    opacity: 0; transition: opacity 1.4s ease;
+  }
+  .heart-scrim.on { opacity: 1; }
+  body.heart-on .card {
+    background: transparent;
+    border-color: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+  body.heart-on .kicker,
+  body.heart-on .confess-line,
+  body.heart-on .letter,
+  body.heart-on .sign,
+  body.heart-on .result {
+    text-shadow: 0 2px 26px rgba(5, 6, 12, 0.96), 0 0 10px rgba(5, 6, 12, 0.9);
+  }
+
+  /* ---------- 彩蛋画布 ---------- */
+  #fx { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+
+  /* ---------- 舞台 ---------- */
+  .stage {
+    position: relative;
+    z-index: 3;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 24px;
+  }
+
+  .hidden { display: none !important; }
+
+  .eyebrow {
+    font-size: 12px;
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 18px;
+    font-weight: 500;
+  }
+
+  .focus-glow {
+    position: absolute;
+    width: min(560px, 92vw);
+    height: min(560px, 92vw);
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(245, 215, 142, 0.16) 0%, rgba(255, 111, 145, 0.07) 40%, transparent 72%);
+    filter: blur(6px);
+    pointer-events: none;
+    z-index: -1;
+    animation: breathe 6s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    0%, 100% { opacity: .75; transform: translate(-50%, -50%) scale(.96); }
+    50%      { opacity: 1;   transform: translate(-50%, -50%) scale(1.04); }
+  }
+
+  /* ---------- 状态 A：等待 ---------- */
+  #waiting .headline {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(24px, 5vw, 40px);
+    line-height: 1.5;
+    letter-spacing: .04em;
+    color: var(--ink);
+  }
+  #waiting .headline em {
+    font-style: normal;
+    color: var(--gold-soft);
+  }
+
+  .countdown {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4px;
+    margin: 34px 0 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .countdown .unit { display: flex; flex-direction: column; align-items: center; min-width: 58px; }
+  .countdown .num {
+    font-family: var(--serif);
+    font-weight: 900;
+    font-size: clamp(38px, 8.5vw, 62px);
+    line-height: 1;
+    color: var(--gold);
+    text-shadow: 0 0 26px rgba(245, 215, 142, 0.45);
+    font-variant-numeric: tabular-nums;
+  }
+  .countdown .cap {
+    margin-top: 10px;
+    font-size: 12px;
+    letter-spacing: .2em;
+    color: var(--ink-soft);
+  }
+  .countdown .sep {
+    font-family: var(--serif);
+    font-size: clamp(28px, 6vw, 44px);
+    color: var(--ink-soft);
+    opacity: .55;
+    padding-bottom: 22px;
+    animation: blink 1s steps(2) infinite;
+  }
+  @keyframes blink { 0%, 100% { opacity: .55; } 50% { opacity: .12; } }
+
+  .unlock-line {
+    font-size: 13px;
+    letter-spacing: .16em;
+    color: var(--ink-soft);
+    margin-bottom: 30px;
+  }
+
+  /* 信封 */
+  .envelope-box {
+    position: relative;
+    width: 190px;
+    height: 140px;
+    margin: 6px auto 26px;
+    animation: floaty 4.2s ease-in-out infinite;
+  }
+  @keyframes floaty {
+    0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+    50%      { transform: translateY(-9px) rotate(1.2deg); }
+  }
+  .envelope-box.wiggle { animation: wiggle .6s ease-in-out; }
+  @keyframes wiggle {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    20% { transform: translateX(-8px) rotate(-4deg); }
+    40% { transform: translateX(8px) rotate(4deg); }
+    60% { transform: translateX(-6px) rotate(-3deg); }
+    80% { transform: translateX(6px) rotate(2deg); }
+  }
+  .envelope-svg { width: 100%; height: 100%; overflow: visible; }
+
+  .peek-btn {
+    font-family: var(--sans);
+    font-size: 14px;
+    color: var(--gold);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 9px 20px;
+    cursor: pointer;
+    transition: background .25s, transform .2s, border-color .25s;
+    letter-spacing: .06em;
+  }
+  .peek-btn:hover { background: rgba(245, 215, 142, 0.12); border-color: var(--gold); transform: translateY(-1px); }
+  .peek-btn:active { transform: translateY(0) scale(.97); }
+  .peek-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+  .tease {
+    margin-top: 16px;
+    min-height: 22px;
+    font-size: 14px;
+    color: var(--rose);
+    letter-spacing: .04em;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity .3s, transform .3s;
+  }
+  .tease.show { opacity: 1; transform: translateY(0); }
+
+  /* ---------- 状态 B：告白 ---------- */
+  #reveal { opacity: 0; transform: translateY(18px) scale(.98); transition: opacity .7s ease, transform .7s ease; }
+  #reveal.on { opacity: 1; transform: none; }
+
+  .card {
+    max-width: 680px;
+    width: 100%;
+    padding: clamp(30px, 6vw, 52px) clamp(22px, 5vw, 46px);
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  }
+
+  .card .kicker {
+    font-size: 12px;
+    letter-spacing: .3em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 22px;
+  }
+
+  .confess-line {
+    font-family: var(--serif);
+    font-weight: 900;
+    font-size: clamp(30px, 7vw, 52px);
+    line-height: 1.4;
+    color: var(--ink);
+    letter-spacing: .02em;
+  }
+  .confess-line .heart { color: var(--rose); }
+
+  .letter {
+    margin: 24px auto 0;
+    max-width: 40ch;
+    font-size: 16px;
+    line-height: 2;
+    color: var(--ink-soft);
+    letter-spacing: .03em;
+  }
+  .sign {
+    margin-top: 22px;
+    font-family: var(--serif);
+    font-size: 16px;
+    color: var(--gold-soft);
+    letter-spacing: .05em;
+  }
+
+  .actions {
+    margin-top: 34px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+  }
+  .btn-accept, .btn-reject {
+    font-family: var(--sans);
+    font-size: 15px;
+    border: none;
+    border-radius: 999px;
+    padding: 14px 30px;
+    cursor: pointer;
+    transition: transform .2s, box-shadow .3s, opacity .3s;
+    position: relative;
+  }
+  .btn-accept {
+    font-weight: 700;
+    color: #2b1b4e;
+    background: linear-gradient(135deg, var(--rose) 0%, var(--rose-deep) 100%);
+    box-shadow: 0 10px 30px rgba(255, 111, 145, 0.35);
+    letter-spacing: .05em;
+  }
+  .btn-accept:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(255, 111, 145, 0.5); }
+  .btn-accept:active:not(:disabled) { transform: scale(.97); }
+  .btn-accept:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .btn-accept:disabled { cursor: default; opacity: .92; }
+
+  .btn-reject {
+    color: var(--ink-soft);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(184, 179, 208, 0.35);
+    letter-spacing: .05em;
+    transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), opacity .3s, background .3s;
+  }
+  .btn-reject:hover { background: rgba(255, 255, 255, 0.1); }
+  .btn-reject:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+  .result {
+    margin-top: 26px;
+    font-family: var(--serif);
+    font-size: clamp(20px, 4.4vw, 28px);
+    color: var(--gold-soft);
+    letter-spacing: .05em;
+  }
+
+  .badge {
+    position: fixed;
+    right: 14px;
+    bottom: 12px;
+    z-index: 6;
+    font-size: 11px;
+    letter-spacing: .18em;
+    color: var(--ink-soft);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(184, 179, 208, 0.28);
+    padding: 5px 12px;
+    border-radius: 999px;
+  }
+
+  /* ---------- 动效克制 ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    .star { animation: none; opacity: .35; }
+    .envelope-box { animation: none; }
+    .focus-glow { animation: none; }
+    .countdown .sep { animation: none; }
+    #reveal { transition: opacity .3s ease; }
+  }
+
+  @media (max-width: 420px) {
+    .countdown .unit { min-width: 44px; }
+    .countdown .num { font-size: 40px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="stars" aria-hidden="true"></div>
+<canvas id="heartBg" aria-hidden="true"></canvas>
+<div class="heart-scrim" id="heartScrim" aria-hidden="true"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<main class="stage">
+  <div class="focus-glow" aria-hidden="true"></div>
+
+  <!-- 状态 A：等待解锁 -->
+  <section id="waiting" aria-label="等待跨年夜 23:50">
+    <p class="eyebrow">跨年夜 · 有一句话想对你说</p>
+    <h1 class="headline">距离那个时刻<br>还剩<em> 一点点 </em></h1>
+
+    <div class="countdown" role="timer" aria-live="polite" aria-label="倒计时">
+      <div class="unit"><span class="num" id="cd-d">--</span><span class="cap">天</span></div>
+      <span class="sep" aria-hidden="true">:</span>
+      <div class="unit"><span class="num" id="cd-h">--</span><span class="cap">时</span></div>
+      <span class="sep" aria-hidden="true">:</span>
+      <div class="unit"><span class="num" id="cd-m">--</span><span class="cap">分</span></div>
+      <span class="sep" aria-hidden="true">:</span>
+      <div class="unit"><span class="num" id="cd-s">--</span><span class="cap">秒</span></div>
+    </div>
+
+    <p class="unlock-line" id="unlockLine">12 月 31 日 23:50 解锁</p>
+
+    <div class="envelope-box" id="envBox">
+      <svg class="envelope-svg" viewBox="0 0 190 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="envBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#3a2b63"/>
+            <stop offset="1" stop-color="#241a45"/>
+          </linearGradient>
+          <linearGradient id="envFlap" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#4a3878"/>
+            <stop offset="1" stop-color="#32255c"/>
+          </linearGradient>
+          <linearGradient id="envHeart" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ff8fa8"/>
+            <stop offset="1" stop-color="#e8657f"/>
+          </linearGradient>
+        </defs>
+        <!-- 心（藏在信封里，解锁时冒出来） -->
+        <g id="heartGroup" style="transform-origin: 95px 70px;">
+          <path d="M95 62 C 95 55, 84 48, 76 55 C 70 60, 71 68, 75 72 C 81 79, 95 88, 95 88 C 95 88, 109 79, 115 72 C 119 68, 120 60, 114 55 C 106 48, 95 55, 95 62 Z"
+              fill="url(#envHeart)" opacity="0"/>
+        </g>
+        <!-- 信封主体 -->
+        <rect x="16" y="46" width="158" height="86" rx="10" fill="url(#envBody)" stroke="rgba(245,215,142,0.28)" stroke-width="1.5"/>
+        <!-- 封口折线 -->
+        <path d="M16 52 L95 96 L174 52" stroke="rgba(245,215,142,0.34)" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+        <!-- 翻盖 -->
+        <g id="flapGroup" style="transform-origin: 95px 46px;">
+          <path d="M16 50 L95 92 L174 50 L174 44 Q95 12 16 44 Z" fill="url(#envFlap)" stroke="rgba(245,215,142,0.34)" stroke-width="1.5" stroke-linejoin="round"/>
+          <circle cx="95" cy="70" r="4.5" fill="var(--gold, #f5d78e)" opacity="0.85"/>
+        </g>
+        <!-- 金色丝带 -->
+        <rect x="16" y="86" width="158" height="3" fill="rgba(245,215,142,0.28)"/>
+      </svg>
+    </div>
+
+    <button class="peek-btn" id="peekBtn" type="button">提前偷看 👀</button>
+    <p class="tease" id="tease" aria-live="polite"></p>
+  </section>
+
+  <!-- 状态 B：告白 -->
+  <section id="reveal" class="hidden" aria-label="告白内容">
+    <div class="card">
+      <p class="kicker" id="revealKicker">23:50 · 新年之前</p>
+      <h2 class="confess-line" id="confessLine">我喜欢你，很久了<span class="heart">。</span></h2>
+      <p class="letter" id="letterBody">2026 就要过去了，这句话我其实藏了整整一年。<br>新的一年，想和你一起过。</p>
+      <p class="sign" id="signLine">—— 想和你一起跨年的人</p>
+      <div class="actions">
+        <button class="btn-accept" id="acceptBtn" type="button">我也喜欢你 ❤</button>
+        <button class="btn-reject" id="rejectBtn" type="button">再想想~</button>
+      </div>
+      <p class="result hidden" id="resultLine">太好啦！新年快乐！🎉</p>
+    </div>
+  </section>
+</main>
+
+<div class="badge hidden" id="badge">测试模式</div>
+
+<script>
+/* ============================================================
+   配置区 —— 万总只需改这里
+   ============================================================ */
+const CONFIG = {
+  month: 12,          // 月
+  day: 31,            // 日
+  hour: 23,           // 时
+  minute: 50,         // 分
+  // ↓ 文案（把"你"换成她的名字/昵称更有杀伤力）
+  headlineSub: "一点点",
+  confessLine: '我喜欢你，很久了。',
+  letter: "2026 就要过去了，这句话我其实藏了整整一年。新的一年，想和你一起过。",
+  sign: "—— 想和你一起跨年的人",
+  acceptText: "我也喜欢你 ❤",
+  rejectText: "再想想~",
+  rejectRunText: "再想想嘛~ 😝",
+  resultLine: "太好啦！新年快乐！🎉",
+  teaseLines: [
+    "不行不行，还没到时间嘛~",
+    "好奇心害死猫 🐱",
+    "12 月 31 日 23:50，一分钟都不能提前！",
+    "忍住~ 马上就到了",
+    "你越看越没有惊喜了啦",
+    "（小声）其实我也等不及了"
+  ]
+};
+
+/* ============================================================
+   基础
+   ============================================================ */
+const $ = (s) => document.querySelector(s);
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const previewMode = new URLSearchParams(location.search).has("preview");
+
+const elWaiting = $("#waiting");
+const elReveal = $("#reveal");
+const elEnvBox = $("#envBox");
+const elFlap = $("#flapGroup");
+const elHeart = $("#heartGroup");
+const elResult = $("#resultLine");
+
+if (previewMode) $("#badge").classList.remove("hidden");
+
+/* 文案注入 */
+document.title = "12月31日 23:50 · 有一句想对你说的话";
+$("#unlockLine").textContent = `${CONFIG.month} 月 ${CONFIG.day} 日 ${String(CONFIG.hour).padStart(2, "0")}:${String(CONFIG.minute).padStart(2, "0")} 解锁`;
+$("#confessLine").textContent = CONFIG.confessLine;
+$("#letterBody").textContent = CONFIG.letter;
+$("#signLine").textContent = CONFIG.sign;
+$("#acceptBtn").textContent = CONFIG.acceptText;
+$("#rejectBtn").textContent = CONFIG.rejectText;
+$("#resultLine").textContent = CONFIG.resultLine;
+
+/* ============================================================
+   星空
+   ============================================================ */
+(function buildStars() {
+  const box = $("#stars");
+  const n = window.innerWidth < 600 ? 70 : 130;
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("span");
+    s.className = "star";
+    const size = 1 + Math.random() * 2.2;
+    s.style.width = size + "px";
+    s.style.height = size + "px";
+    s.style.left = Math.random() * 100 + "%";
+    s.style.top = Math.random() * 100 + "%";
+    s.style.setProperty("--tw", (2.4 + Math.random() * 3.4).toFixed(2) + "s");
+    s.style.animationDelay = (Math.random() * 4).toFixed(2) + "s";
+    frag.appendChild(s);
+  }
+  box.appendChild(frag);
+})();
+
+/* ============================================================
+   倒计时
+   ============================================================ */
+function getTarget() {
+  const now = new Date();
+  let t = new Date(now.getFullYear(), CONFIG.month - 1, CONFIG.day, CONFIG.hour, CONFIG.minute, 0, 0);
+  if (t.getTime() <= now.getTime()) {
+    t = new Date(now.getFullYear() + 1, CONFIG.month - 1, CONFIG.day, CONFIG.hour, CONFIG.minute, 0, 0);
+  }
+  return t;
+}
+const TARGET = getTarget();
+
+const cdD = $("#cd-d"), cdH = $("#cd-h"), cdM = $("#cd-m"), cdS = $("#cd-s");
+function pad(n) { return String(n).padStart(2, "0"); }
+
+let ticking = false;
+function tick() {
+  const diff = TARGET.getTime() - Date.now();
+  if (diff <= 0) { reveal(); return; }
+  const s = Math.floor(diff / 1000);
+  cdD.textContent = pad(Math.floor(s / 86400));
+  cdH.textContent = pad(Math.floor((s % 86400) / 3600));
+  cdM.textContent = pad(Math.floor((s % 3600) / 60));
+  cdS.textContent = pad(s % 60);
+  ticking = true;
+  requestAnimationFrame(() => { ticking = false; setTimeout(tick, Math.max(0, (1000 - Date.now() % 1000)) | 0); });
+}
+
+/* ============================================================
+   彩蛋：彩带 + 烟花
+   ============================================================ */
+const canvas = $("#fx");
+const ctx = canvas.getContext("2d");
+let particles = [];
+let raf = null;
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+const PALETTE = ["#f5d78e", "#ff6f91", "#ffe9bd", "#b8b3d0", "#e8657f", "#ffffff"];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+function burst(count, origin) {
+  const ox = origin ? origin.x : window.innerWidth * (0.3 + Math.random() * 0.4);
+  const oy = origin ? origin.y : window.innerHeight * (0.25 + Math.random() * 0.3);
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 3 + Math.random() * 9;
+    particles.push({
+      x: ox, y: oy,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 4.5,
+      g: 0.17,
+      size: 3 + Math.random() * 5.5,
+      life: 1,
+      decay: 0.007 + Math.random() * 0.012,
+      color: pick(PALETTE),
+      shape: Math.random() < 0.55 ? "rect" : "circle",
+      rot: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 0.22
+    });
+  }
+  if (!raf) loop();
+}
+
+function loop() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles = particles.filter((p) => p.life > 0);
+  for (const p of particles) {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += p.g;
+    p.vx *= 0.988;
+    p.life -= p.decay;
+    p.rot += p.vr;
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    if (p.shape === "rect") ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.62);
+    else { ctx.beginPath(); ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  if (particles.length > 0) raf = requestAnimationFrame(loop);
+  else { raf = null; ctx.clearRect(0, 0, canvas.width, canvas.height); }
+}
+
+function celebrate(times) {
+  if (reduced) return;
+  for (let i = 0; i < times; i++) {
+    setTimeout(() => burst(90), i * 190);
+  }
+}
+
+/* ============================================================
+   状态切换
+   ============================================================ */
+let revealed = false;
+function reveal() {
+  if (revealed) return;
+  revealed = true;
+
+  /* 信封开盖 + 心冒出（2D 安全动画） */
+  if (elFlap) {
+    elFlap.style.transition = "transform .9s cubic-bezier(.34,1.3,.5,1), opacity .9s ease";
+    elFlap.style.transform = "translateY(-42px) rotate(-9deg)";
+    elFlap.style.opacity = "0";
+  }
+  if (elHeart) {
+    elHeart.style.transition = "transform .9s cubic-bezier(.34,1.3,.5,1)";
+    elHeart.style.transform = "translateY(-34px) scale(1.55)";
+    elHeart.querySelector("path").style.transition = "opacity .5s ease";
+    elHeart.querySelector("path").style.opacity = "1";
+  }
+
+  celebrate(1);
+  if (typeof window.startHeartFlow === "function") {
+    window.startHeartFlow();
+    document.body.classList.add("heart-on");
+    $("#heartBg").classList.add("on");
+    $("#heartScrim").classList.add("on");
+  }
+
+  setTimeout(() => {
+    elWaiting.classList.add("hidden");
+    elReveal.classList.remove("hidden");
+    requestAnimationFrame(() => elReveal.classList.add("on"));
+    setTimeout(() => celebrate(2), 220);
+  }, reduced ? 150 : 1000);
+}
+
+/* ============================================================
+   有趣点 1：提前偷看
+   ============================================================ */
+let teaseIdx = 0;
+const teaseEl = $("#tease");
+$("#peekBtn").addEventListener("click", () => {
+  if (revealed) return;
+  teaseEl.textContent = CONFIG.teaseLines[teaseIdx % CONFIG.teaseLines.length];
+  teaseIdx++;
+  teaseEl.classList.add("show");
+  elEnvBox.classList.remove("wiggle");
+  void elEnvBox.offsetWidth;
+  elEnvBox.classList.add("wiggle");
+  burst(14, { x: window.innerWidth / 2, y: window.innerHeight * 0.55 });
+  clearTimeout(teaseEl._t);
+  teaseEl._t = setTimeout(() => teaseEl.classList.remove("show"), 2200);
+});
+
+/* ============================================================
+   有趣点 2：接受
+   ============================================================ */
+$("#acceptBtn").addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  btn.textContent = "收到啦 ❤";
+  elResult.classList.remove("hidden");
+  celebrate(7);
+  btn.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+});
+
+/* ============================================================
+   有趣点 3：拒绝按钮会跑
+   ============================================================ */
+const rejectBtn = $("#rejectBtn");
+let dodged = 0;
+function dodge() {
+  if (rejectBtn.disabled) return;
+  dodged++;
+  const x = (Math.random() - 0.5) * (window.innerWidth < 600 ? 120 : 220);
+  const y = (Math.random() - 0.5) * (window.innerWidth < 600 ? 60 : 110);
+  rejectBtn.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
+  rejectBtn.textContent = CONFIG.rejectRunText;
+  burst(10, {
+    x: rejectBtn.getBoundingClientRect().x + rejectBtn.offsetWidth / 2,
+    y: rejectBtn.getBoundingClientRect().y
+  });
+}
+rejectBtn.addEventListener("mouseenter", dodge);
+rejectBtn.addEventListener("touchstart", (e) => { e.preventDefault(); dodge(); }, { passive: false });
+
+/* ============================================================
+   23:50 解锁后启动：粒子爱心光流（完整光丝 + 叠加发光 + 鼠标拨动）
+   ============================================================ */
+window.startHeartFlow = (function () {
+  let started = false;
+  return function start() {
+    if (started) return;
+    started = true;
+
+    const hCvs = $("#heartBg");
+    const hCtx = hCvs.getContext("2d", { alpha: false });
+    let W = 0, H = 0, DPR = 1, cx = 0, sy = 0, S = 1;
+    let strands = [], motes = [];
+    const mouse = { x: -9999, y: -9999, active: false, vx: 0, vy: 0 };
+    const U_MAX = 1.95, STEPS = 34;
+
+    function heart(t) {
+      const s = Math.sin(t);
+      return {
+        x: 16 * s * s * s,
+        y: -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t))
+      };
+    }
+    function makeGlow(rgb) {
+      const size = 40, c = document.createElement("canvas");
+      c.width = c.height = size;
+      const g = c.getContext("2d"), r = size / 2;
+      const grad = g.createRadialGradient(r, r, 0, r, r, r);
+      grad.addColorStop(0, `rgba(${rgb},1)`);
+      grad.addColorStop(0.25, `rgba(${rgb},0.5)`);
+      grad.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = grad; g.fillRect(0, 0, size, size);
+      return c;
+    }
+    const GLOW_WHITE = makeGlow("255,255,255");
+    const GLOW_COOL  = makeGlow("205,228,255");
+    const GLOW_WARM  = makeGlow("255,236,200");
+
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      hCvs.width = Math.round(W * DPR); hCvs.height = Math.round(H * DPR);
+      hCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      cx = W / 2; sy = H * 0.86;
+      S = Math.min(H * 0.0195, W * 0.028);
+    }
+    function makeStrand() {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const fullHeart = Math.random() < 0.34;
+      const tExit = fullHeart
+        ? Math.PI * (0.005 + Math.random() * 0.06)
+        : Math.PI * (0.10 + Math.pow(Math.random(), 1.2) * 0.58);
+      return {
+        side, tExit, exitRatio: tExit / Math.PI,
+        r: 0.36 + Math.pow(Math.random(), 0.72) * 0.86,
+        phase: Math.random() * Math.PI * 2,
+        waveSpeed: 0.55 + Math.random() * 0.9,
+        ampBase: Math.min(H * 0.036, 30) * (0.45 + Math.random() * 1.15),
+        alpha: 0.05 + Math.random() * 0.125,
+        thick: 0.35 + Math.random() * 0.75,
+        warm: Math.random() < 0.12,
+        spark: Math.random() < 0.55 ? {
+          off: Math.random(), spd: 0.00016 + Math.random() * 0.00022,
+          size: 1.5 + Math.random() * 2.8, warm: Math.random() < 0.16
+        } : null
+      };
+    }
+    function makeMote() {
+      return {
+        t: Math.random() * Math.PI * 2,
+        rad: Math.sqrt(Math.random()) * 0.95,
+        phase: Math.random() * Math.PI * 2,
+        spd: 0.003 + Math.random() * 0.006,
+        size: 1.4 + Math.random() * 3.2,
+        warm: Math.random() < 0.16
+      };
+    }
+    function init() {
+      const mobile = W < 640;
+      strands = Array.from({ length: mobile ? 110 : 220 }, makeStrand);
+      motes = Array.from({ length: mobile ? 75 : 170 }, makeMote);
+    }
+    resize(); init();
+    let lastW = W, lastH = H;
+    window.addEventListener("resize", () => {
+      resize();
+      if (Math.abs(W - lastW) > 80 || Math.abs(H - lastH) > 80) { init(); lastW = W; lastH = H; }
+    });
+
+    function strandPoint(s, u, time) {
+      const u1 = Math.min(u, 1);
+      const t = Math.PI - u1 * (Math.PI - s.tExit);
+      const h = heart(t);
+      const ph = s.phase - time * 0.0011 * s.waveSpeed;
+      const w1 = Math.pow(u1, 1.5) * s.ampBase;
+      let x = cx + s.side * (h.x * S * s.r * 1.24 + Math.sin(u * 6.2 + ph) * w1);
+      let y = sy + (h.y - 17) * S * s.r + Math.cos(u * 4.6 + ph * 1.2) * w1 * 0.36;
+      if (u > 1) {
+        const v = u - 1;
+        const span = W * (0.30 + s.exitRatio * 0.44) * (0.72 + s.r * 0.28);
+        const drop = H * (0.06 + (1 - s.exitRatio) * 0.30);
+        x += s.side * (v * span) + Math.sin(v * 8.2 + ph) * s.ampBase * v * 1.7;
+        y += v * v * drop + Math.sin(v * 10.5 + ph * 0.8) * s.ampBase * v * 1.15
+           + Math.cos(v * 5.8 + ph * 1.15) * s.ampBase * v * 0.5;
+      }
+      if (mouse.active) {
+        const dx = x - mouse.x, dy = y - mouse.y, d2 = dx*dx + dy*dy, R = 165;
+        if (d2 < R*R && d2 > 0.01) {
+          const d = Math.sqrt(d2), f = Math.pow(1 - d / R, 2) * 46;
+          x += (dx / d) * f + mouse.vx * 0.25;
+          y += (dy / d) * f + mouse.vy * 0.25;
+        }
+      }
+      return { x, y };
+    }
+
+    function setMouse(x, y) {
+      mouse.vx = mouse.active ? Math.max(-30, Math.min(30, (x - mouse.x) * 0.45)) : 0;
+      mouse.vy = mouse.active ? Math.max(-30, Math.min(30, (y - mouse.y) * 0.45)) : 0;
+      mouse.x = x; mouse.y = y; mouse.active = true;
+    }
+    window.addEventListener("mousemove", (e) => setMouse(e.clientX, e.clientY), { passive: true });
+    window.addEventListener("touchmove", (e) => {
+      if (e.touches[0]) setMouse(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    window.addEventListener("mouseout", () => { mouse.active = false; });
+    window.addEventListener("touchend", () => { mouse.active = false; }, { passive: true });
+
+    function frame(time) {
+      hCtx.globalCompositeOperation = "source-over";
+      hCtx.fillStyle = "#05060c";
+      hCtx.fillRect(0, 0, W, H);
+      hCtx.globalCompositeOperation = "lighter";
+      hCtx.lineCap = "round";
+      hCtx.lineJoin = "round";
+
+      for (let i = 0; i < strands.length; i++) {
+        const s = strands[i];
+        hCtx.beginPath();
+        for (let k = 0; k <= STEPS; k++) {
+          const p = strandPoint(s, (k / STEPS) * U_MAX, time);
+          if (k === 0) hCtx.moveTo(p.x, p.y); else hCtx.lineTo(p.x, p.y);
+        }
+        hCtx.strokeStyle = s.warm ? `rgba(255,238,212,${s.alpha})` : `rgba(225,238,255,${s.alpha})`;
+        hCtx.lineWidth = s.thick;
+        hCtx.stroke();
+        if (s.spark) {
+          const sp = s.spark;
+          const u = ((time * sp.spd + sp.off) % 1) * U_MAX;
+          const p = strandPoint(s, u, time);
+          const fade = Math.sin((u / U_MAX) * Math.PI);
+          const sz = sp.size * 6 * (0.4 + 0.6 * fade);
+          hCtx.globalAlpha = 0.55 * fade;
+          hCtx.drawImage(sp.warm ? GLOW_WARM : GLOW_WHITE, p.x - sz/2, p.y - sz/2, sz, sz);
+          hCtx.globalAlpha = 1;
+        }
+      }
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i];
+        m.t += m.spd;
+        const h = heart(m.t);
+        const x = cx + h.x * S * m.rad + Math.sin(time * 0.0017 + m.phase) * 3.5;
+        const y = sy + (h.y - 17) * S * m.rad + Math.cos(time * 0.0013 + m.phase) * 3.5;
+        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 0.004 + m.phase * 3));
+        const sz = m.size * 5.2 * tw;
+        hCtx.globalAlpha = 0.26 * tw;
+        hCtx.drawImage(m.warm ? GLOW_WARM : (m.rad < 0.6 ? GLOW_WHITE : GLOW_COOL), x - sz/2, y - sz/2, sz, sz);
+        hCtx.globalAlpha = 1;
+      }
+      const coreR = S * 19;
+      const core = hCtx.createRadialGradient(cx, sy - 11*S, 0, cx, sy - 11*S, coreR);
+      core.addColorStop(0, "rgba(225,238,255,0.10)");
+      core.addColorStop(0.5, "rgba(205,228,255,0.032)");
+      core.addColorStop(1, "rgba(5,6,12,0)");
+      hCtx.fillStyle = core;
+      hCtx.fillRect(cx - coreR, sy - 11*S - coreR, coreR*2, coreR*2);
+
+      const R = Math.min(W * 0.13, 130);
+      const bloom = hCtx.createRadialGradient(cx, sy, 0, cx, sy, R);
+      bloom.addColorStop(0, "rgba(255,255,255,0.92)");
+      bloom.addColorStop(0.12, "rgba(235,244,255,0.48)");
+      bloom.addColorStop(0.45, "rgba(185,212,255,0.11)");
+      bloom.addColorStop(1, "rgba(5,6,12,0)");
+      hCtx.fillStyle = bloom;
+      hCtx.fillRect(cx - R, sy - R, R*2, R*2);
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  };
+})();
+
+/* 倒计时启动（放在所有模块注册之后；预览模式直接揭示） */
+if (previewMode) reveal();
+else tick();
+</script>
+</body>
+</html>
