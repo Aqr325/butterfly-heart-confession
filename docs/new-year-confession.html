@@ -165,11 +165,12 @@
     clip-path: polygon(0 0, 100% 0, 50% 100%);
     background: linear-gradient(180deg, rgba(212, 175, 55, 0.16) 0%, rgba(212, 175, 55, 0.03) 60%, transparent 100%);
   }
-  /* 前袋烫金徽记（烫印）*/
+  /* 前袋烫金徽记：FOR YOU 烫印字样 */
   .envelope .env-emboss {
-    position: absolute; left: 50%; top: 28%; transform: translateX(-50%);
-    width: 54%; height: 32%; z-index: 5; pointer-events: none; opacity: 0.92;
+    position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%);
+    width: 66%; z-index: 5; pointer-events: none; opacity: 0.95;
   }
+  .envelope .env-emboss svg { display: block; width: 100%; height: auto; }
   .envelope .env-seal {
     position: absolute; top: 82%; left: 50%; transform: translate(-50%, -50%); z-index: 7;
     width: 72px; height: 72px; transition: opacity 0.4s, transform 0.5s;
@@ -1117,19 +1118,31 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
           h("div", { className: "env-flap" }),
           h("div", { className: "env-flap-gold" }),
           h("div", { className: "env-emboss" },
-            h("svg", { viewBox: "0 0 120 72", width: "100%", height: "100%", preserveAspectRatio: "none" },
+            h("svg", { viewBox: "0 0 300 116", preserveAspectRatio: "xMidYMid meet", "aria-hidden": "true", style: { filter: "drop-shadow(0 0 11px rgba(212,175,55,.30))" } },
               h("defs", null,
-                h("linearGradient", { id: "embossG", x1: "0", y1: "0", x2: "1", y2: "1" },
-                  h("stop", { offset: "0%", stopColor: "#f5d67b" }),
-                  h("stop", { offset: "50%", stopColor: "#d4af37" }),
-                  h("stop", { offset: "100%", stopColor: "#a9803a" }))),
-              h("path", { d: "M60 47 C 46 35, 36 27, 36 17 C 36 10, 41 6, 47 6 C 52 6, 56 9, 60 14 C 64 9, 68 6, 73 6 C 79 6, 84 10, 84 17 C 84 27, 74 35, 60 47 Z", fill: "url(#embossG)", opacity: "0.16" }),
-              h("path", { d: "M60 47 C 46 35, 36 27, 36 17 C 36 10, 41 6, 47 6 C 52 6, 56 9, 60 14 C 64 9, 68 6, 73 6 C 79 6, 84 10, 84 17 C 84 27, 74 35, 60 47 Z", fill: "none", stroke: "url(#embossG)", strokeWidth: "1.6" }),
-              h("path", { d: "M18 18 C 26 12, 34 12, 40 16", fill: "none", stroke: "rgba(212,175,55,.6)", strokeWidth: "1" }),
-              h("path", { d: "M102 18 C 94 12, 86 12, 80 16", fill: "none", stroke: "rgba(212,175,55,.6)", strokeWidth: "1" }),
-              h("circle", { cx: 18, cy: 16, r: 1.7, fill: "#d4af37" }),
-              h("circle", { cx: 102, cy: 16, r: 1.7, fill: "#d4af37" }),
-              h("path", { d: "M34 56 L86 56", stroke: "url(#embossG)", strokeWidth: "0.9", strokeDasharray: "1 4.2", strokeLinecap: "round" }))),
+                h("linearGradient", { id: "embossG", x1: "0", y1: "0", x2: "0", y2: "1" },
+                  h("stop", { offset: "0%", stopColor: "#fff3cf" }),
+                  h("stop", { offset: "28%", stopColor: "#f5d67b" }),
+                  h("stop", { offset: "56%", stopColor: "#d4af37" }),
+                  h("stop", { offset: "78%", stopColor: "#a9803a" }),
+                  h("stop", { offset: "100%", stopColor: "#ecca7c" }))),
+              /* 上饰线 + 菱形 */
+              h("path", { d: "M44 20 H106", fill: "none", stroke: "url(#embossG)", strokeWidth: "1.1" }),
+              h("path", { d: "M194 20 H256", fill: "none", stroke: "url(#embossG)", strokeWidth: "1.1" }),
+              h("path", { d: "M150 12 L156.5 20 L150 28 L143.5 20 Z", fill: "url(#embossG)" }),
+              h("circle", { cx: 44, cy: 20, r: 1.8, fill: "#e0c069" }),
+              h("circle", { cx: 256, cy: 20, r: 1.8, fill: "#e0c069" }),
+              /* FOR YOU：压痕底影 + 烫金字样 */
+              h("text", { x: 156, y: 73.6, textAnchor: "middle", style: { fontFamily: "Georgia, 'Times New Roman', 'Playfair Display', serif", fontSize: "34px", letterSpacing: "9px", fontWeight: "600" } },
+                h("tspan", { fill: "rgba(0,0,0,.44)" }, "FOR YOU")),
+              h("text", { x: 154.5, y: 72, textAnchor: "middle", style: { fontFamily: "Georgia, 'Times New Roman', 'Playfair Display', serif", fontSize: "34px", letterSpacing: "9px", fontWeight: "600" } },
+                h("tspan", { fill: "url(#embossG)", stroke: "rgba(255,247,219,.45)", strokeWidth: "0.5", paintOrder: "stroke" }, "FOR YOU")),
+              /* 下饰线 + 小心形 */
+              h("path", { d: "M52 98 H120", fill: "none", stroke: "url(#embossG)", strokeWidth: "1.1" }),
+              h("path", { d: "M180 98 H248", fill: "none", stroke: "url(#embossG)", strokeWidth: "1.1" }),
+              h("circle", { cx: 52, cy: 98, r: 1.8, fill: "#e0c069" }),
+              h("circle", { cx: 248, cy: 98, r: 1.8, fill: "#e0c069" }),
+              h("path", { d: "M150 106 C 141.5 98.5, 134.5 93, 134.5 88.2 C 134.5 84.2, 137.8 81.2, 141.6 81.2 C 145 81.2, 148.3 83.6, 150 86.8 C 151.7 83.6, 155 81.2, 158.4 81.2 C 162.2 81.2, 165.5 84.2, 165.5 88.2 C 165.5 93, 158.5 98.5, 150 106 Z", fill: "url(#embossG)", opacity: "0.92" }))),
           h("div", { className: "env-seal" },
             h("svg", { viewBox: "0 0 100 100", width: 72, height: 72, style: { filter: "drop-shadow(0 0 18px rgba(245,214,123,.6))" } },
               h("defs", null,
