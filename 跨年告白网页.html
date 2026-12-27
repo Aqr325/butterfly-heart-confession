@@ -79,6 +79,112 @@
     .ptext-wrap { height: 150px; }
     .hint { letter-spacing: 0.14em; white-space: normal; padding: 0 16px; }
   }
+  /* ===== 多幕场景容器 ===== */
+  .scenes { position: relative; z-index: 20; min-height: 100vh; }
+  .scene {
+    position: relative; z-index: 20; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 42px 20px 56px;
+  }
+  .scene-in { animation: sceneIn 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .scene-out { position: absolute; inset: 0; z-index: 30; animation: sceneOut 0.6s cubic-bezier(0.5, 0, 0.75, 0) both; }
+  @keyframes sceneIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+  @keyframes sceneOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-26px) scale(0.97); } }
+  /* ===== 场景一：信封 ===== */
+  .env-eyebrow { font-size: clamp(11px, 1.6vw, 13px); letter-spacing: 0.42em; text-transform: uppercase; color: rgba(220, 208, 255, 0.52); margin-bottom: 22px; }
+  .env-caption { font-size: clamp(16px, 2.4vw, 23px); letter-spacing: 0.16em; color: rgba(238, 226, 255, 0.88); font-family: "Songti SC", "STSong", "Noto Serif SC", serif; }
+  .env-sub { margin-top: 12px; font-size: clamp(11px, 1.4vw, 12.5px); letter-spacing: 0.3em; color: rgba(210, 198, 255, 0.45); }
+  .env-count { margin: 22px 0 28px; font-size: clamp(11px, 1.5vw, 13px); letter-spacing: 0.2em; color: rgba(255, 180, 220, 0.62); font-variant-numeric: tabular-nums; }
+  .envelope {
+    position: relative; width: min(360px, 80vw); height: min(238px, 53vw);
+    perspective: 1400px; cursor: pointer; filter: drop-shadow(0 34px 60px rgba(0, 0, 0, 0.55));
+    animation: envFloat 6.5s ease-in-out infinite;
+  }
+  @keyframes envFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  .envelope .env-back {
+    position: absolute; inset: 0; border-radius: 14px;
+    background: linear-gradient(165deg, #33214f 0%, #1e1436 100%);
+    border: 1px solid rgba(255, 190, 225, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .envelope .env-letter {
+    position: absolute; left: 6%; right: 6%; top: 10%; bottom: 14%; z-index: 2; border-radius: 10px;
+    background: linear-gradient(178deg, #fffdf8 0%, #ffe9f3 100%);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4); overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .envelope .env-letter::before { content: ""; position: absolute; inset: 8px; border: 1px solid rgba(214, 138, 182, 0.35); border-radius: 6px; pointer-events: none; }
+  .envelope .env-letter span { font-family: "Songti SC", "STSong", "Noto Serif SC", serif; font-size: clamp(13px, 1.8vw, 17px); letter-spacing: 0.3em; color: #a86086; }
+  .envelope .env-pocket {
+    position: absolute; inset: 0; z-index: 3; border-radius: 14px;
+    clip-path: polygon(0 26%, 50% 62%, 100% 26%, 100% 100%, 0 100%);
+    background: linear-gradient(165deg, #3d2a60 0%, #251743 100%);
+    border: 1px solid rgba(255, 190, 225, 0.18);
+  }
+  .envelope .env-flap {
+    position: absolute; top: 0; left: 0; width: 100%; height: 58%; z-index: 4;
+    transform-origin: top center; transition: transform 0.85s cubic-bezier(0.45, 0, 0.18, 1);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    background: linear-gradient(180deg, #4a3573 0%, #2c1d4c 100%);
+    border-radius: 14px 14px 0 0; border: 1px solid rgba(255, 190, 225, 0.18);
+  }
+  .envelope .env-seal {
+    position: absolute; top: 82%; left: 50%; transform: translate(-50%, -50%); z-index: 7;
+    width: 66px; height: 66px; transition: opacity 0.4s, transform 0.5s;
+    animation: sealPulse 2.4s ease-in-out infinite;
+  }
+  @keyframes sealPulse { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.08); } }
+  .envelope.open .env-flap { transform: rotateX(178deg); z-index: 1; }
+  .envelope.open .env-letter { transform: translateY(-38%); z-index: 5; }
+  .envelope.open .env-seal { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  .env-hint { margin-top: 26px; font-size: 11.5px; letter-spacing: 0.3em; color: rgba(255, 180, 220, 0.5); animation: hintBlink 2.6s ease-in-out infinite; }
+  @keyframes hintBlink { 0%, 100% { opacity: 0.42; } 50% { opacity: 1; } }
+  /* ===== 场景二/三：按钮与回应 ===== */
+  .cta { margin-top: 26px; }
+  .play-hint { margin-top: 20px; font-size: 11px; letter-spacing: 0.24em; color: rgba(210, 198, 255, 0.34); }
+  .cta-btn {
+    display: inline-flex; align-items: center; gap: 10px; padding: 13px 34px; border-radius: 999px;
+    border: 1px solid rgba(255, 180, 220, 0.4); cursor: pointer; user-select: none;
+    background: linear-gradient(120deg, rgba(255, 111, 168, 0.26), rgba(155, 107, 255, 0.26));
+    color: #ffe3f1; font-size: 14px; letter-spacing: 0.22em; font-family: inherit;
+    box-shadow: 0 8px 30px rgba(255, 111, 168, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    transition: transform 0.25s, box-shadow 0.25s, background 0.25s;
+  }
+  .cta-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 42px rgba(255, 111, 168, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16); background: linear-gradient(120deg, rgba(255, 111, 168, 0.4), rgba(155, 107, 255, 0.4)); }
+  .cta-btn:active { transform: translateY(0) scale(0.98); }
+  .cta-btn .arrow { display: inline-block; animation: arrowNudge 1.6s ease-in-out infinite; }
+  @keyframes arrowNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+  .resp-q { font-size: clamp(21px, 3.2vw, 32px); letter-spacing: 0.1em; line-height: 1.6; color: #ffd9ef; font-family: "Songti SC", "STSong", "Noto Serif SC", serif; text-shadow: 0 0 26px rgba(255, 143, 196, 0.4); }
+  .resp-btns { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; margin-top: 34px; }
+  .resp-btn {
+    padding: 15px 40px; border-radius: 999px; cursor: pointer; user-select: none;
+    font-size: 16px; letter-spacing: 0.14em; font-family: inherit; transition: transform 0.25s, box-shadow 0.25s, color 0.25s, border-color 0.25s;
+  }
+  .resp-yes { border: 1px solid rgba(255, 143, 196, 0.55); background: linear-gradient(120deg, rgba(255, 111, 168, 0.44), rgba(255, 111, 168, 0.24)); color: #fff; box-shadow: 0 10px 34px rgba(255, 111, 168, 0.28); }
+  .resp-yes:hover { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 46px rgba(255, 111, 168, 0.44); }
+  .resp-no { border: 1px solid rgba(210, 198, 255, 0.3); background: rgba(255, 255, 255, 0.05); color: rgba(226, 216, 255, 0.72); }
+  .resp-no:hover { transform: translateY(-2px); border-color: rgba(255, 180, 220, 0.5); color: #fff; }
+  .resp-msg {
+    margin-top: 32px; font-size: clamp(16px, 2.3vw, 23px); letter-spacing: 0.14em; line-height: 1.7;
+    color: rgba(238, 226, 255, 0.9); font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    animation: msgIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .resp-again { margin-top: 16px; background: none; border: 0; cursor: pointer; padding: 6px 12px; font-family: inherit; font-size: 11.5px; letter-spacing: 0.26em; color: rgba(210, 198, 255, 0.42); transition: color 0.25s; }
+  .resp-again:hover { color: rgba(255, 200, 228, 0.85); }
+  .resp-sub { margin-top: 30px; font-size: 11.5px; letter-spacing: 0.3em; color: rgba(210, 198, 255, 0.42); font-variant-numeric: tabular-nums; }
+  .resp-actions { margin-top: 16px; display: flex; align-items: center; gap: 12px; }
+  .resp-back { background: none; border: 0; cursor: pointer; padding: 6px 10px; font-family: inherit; font-size: 12px; letter-spacing: 0.2em; color: rgba(210, 198, 255, 0.5); transition: color 0.25s; }
+  .resp-back:hover { color: rgba(255, 200, 228, 0.9); }
+  .resp-sep { color: rgba(210, 198, 255, 0.28); font-size: 12px; }
+  /* ===== 进度点 ===== */
+  .dots { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 9px; z-index: 32; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(220, 208, 255, 0.22); transition: all 0.4s; }
+  .dot.on { background: #ff9ecb; box-shadow: 0 0 12px rgba(255, 158, 203, 0.8); transform: scale(1.15); }
+  @media (max-width: 560px) {
+    .resp-btns { flex-direction: column; align-items: center; }
+    .resp-btn { width: min(300px, 82vw); }
+  }
 </style>
 </head>
 <body>
@@ -113,7 +219,6 @@
 </noscript>
 <div id="root"></div>
 <div class="spark-layer" id="spark-layer"></div>
-<div class="hint">移动光标扰动粒子　·　点击迸发火花</div>
 <script>
 
 /**
@@ -441,6 +546,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
   var easeOutCubic = function (t) { return 1 - Math.pow(1 - t, 3); };
   var hex = function (h) { h = h.replace("#", ""); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
   var mix = function (h1, h2, t) { var a = hex(h1), b = hex(h2); return "rgb(" + Math.round(lerp(a[0], b[0], t)) + "," + Math.round(lerp(a[1], b[1], t)) + "," + Math.round(lerp(a[2], b[2], t)) + ")"; };
+  var h = React.createElement;
 
   /* ===== 极光背景（优化：光斑预渲染 sprite，DPR1）===== */
   function SoftAurora(props) {
@@ -760,6 +866,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 
   /* ===== 渐显 ===== */
   function FadeContent(props) {
+    if (props.static) return h("div", null, props.children);
     var delay = props.delay || 0;
     var duration = props.duration || 1.1;
     var y = props.y || 26;
@@ -849,7 +956,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
       if (!host) return;
       var sparks = [], raf = 0;
       var cvs = document.createElement("canvas");
-      cvs.style.cssText = "position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none";
+      cvs.style.cssText = "position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:40";
       document.body.appendChild(cvs);
       var ctx = cvs.getContext("2d");
       var DPR = 1.25;
@@ -901,30 +1008,189 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
     }, []);
   }
 
+  /* ===== 进度点 ===== */
+  function SceneDots(props) {
+    return h("div", { className: "dots" },
+      [0, 1, 2].map(function (i) { return h("span", { key: i, className: "dot" + (i === props.current ? " on" : "") }); }));
+  }
+
+  /* ===== 场景一：信封（点开火漆拆信）===== */
+  function EnvelopeScene(props) {
+    var st = React.useState(!!props.open);
+    var opening = st[0], setOpening = st[1];
+    var count = useCountdown();
+    var stt = !!props.static;
+    var open = function () {
+      if (opening || !props.onOpen) return;
+      setOpening(true);
+      setTimeout(function () { props.onOpen(); }, 1080);
+    };
+    var cd = count.done
+      ? "就 在 这 一 刻 · 2027 来 了"
+      : "距 跨 年 还 剩 · " + ("0" + count.d).slice(-2) + " 天 " + ("0" + count.h).slice(-2) + " 时 " + ("0" + count.m).slice(-2) + " 分";
+    return h(React.Fragment, null,
+      h(FadeContent, { static: stt, delay: 0.1, duration: 1.1 },
+        h(ShinyText, { text: "2026 · 星 河 之 约", speed: 7, className: "env-eyebrow" })),
+      h(FadeContent, { static: stt, delay: 0.28, duration: 1.1 },
+        h("div", { className: "env-caption" }, "有一封信，写给特别的你")),
+      h(FadeContent, { static: stt, delay: 0.46, duration: 1.1 },
+        h("div", { className: "env-sub" }, "跨 年 夜 23:50 · 星 河 为 证")),
+      h(FadeContent, { static: stt, delay: 0.64, duration: 1.1 },
+        h("div", { className: "env-count" }, cd)),
+      h(FadeContent, { static: stt, delay: 0.8, duration: 1.2 },
+        h("div", { className: "envelope" + (opening ? " open" : ""), onClick: open },
+          h("div", { className: "env-back" }),
+          h("div", { className: "env-letter" }, h("span", null, "TO · 你")),
+          h("div", { className: "env-pocket" }),
+          h("div", { className: "env-flap" }),
+          h("div", { className: "env-seal" },
+            h("svg", { viewBox: "0 0 100 100", width: 66, height: 66, style: { filter: "drop-shadow(0 0 16px rgba(255,143,196,.65))" } },
+              h("defs", null,
+                h("radialGradient", { id: "sealG", cx: "35%", cy: "28%", r: "85%" },
+                  h("stop", { offset: "0%", stopColor: "#ffe6f3" }),
+                  h("stop", { offset: "48%", stopColor: "#ff8fc4" }),
+                  h("stop", { offset: "100%", stopColor: "#b84f95" }))),
+              h("path", { d: "M50 89 C 22 63, 9 47, 9 30 C 9 16, 19 8, 30 8 C 40 8, 47 14, 50 22 C 53 14, 60 8, 70 8 C 81 8, 91 16, 91 30 C 91 47, 78 63, 50 89 Z", fill: "url(#sealG)", stroke: "rgba(255,255,255,.6)", strokeWidth: "2" }),
+              h("path", { d: "M50 76 C 28 56, 18 43, 18 31", fill: "none", stroke: "rgba(255,255,255,.4)", strokeWidth: "1.6", strokeLinecap: "round" }))))),
+      h(FadeContent, { static: stt, delay: 1.05, duration: 1.1 },
+        h("div", { className: "env-hint" }, opening ? "正 在 为 你 拆 开 …" : "轻 点 火 漆 ， 拆 开 它")));
+  }
+
+  /* ===== 场景二：信笺（倒计时 + 心形 + 粒子字 + 告白）===== */
+  function LetterScene(props) {
+    return h(React.Fragment, null,
+      h(FadeContent, { delay: 0.1, duration: 1.1 },
+        h(ShinyText, { text: "2026 · 星 河 之 约", speed: 7, className: "eyebrow" })),
+      h(FadeContent, { delay: 0.4, duration: 1.2 },
+        h("div", { className: "cd-block" }, h(CountDown, null))),
+      h(FadeContent, { delay: 0.9, duration: 1.2 },
+        h("div", { className: "heart-wrap" }, h(PulseHeart, { size: 78, bpm: 70 }))),
+      h(FadeContent, { delay: 1.15, duration: 1.3 },
+        h("div", { className: "ptext-wrap" },
+          h(ParticleText, { text: CONFIG.text, highlightColor: CONFIG.highlight, color: CONFIG.color, highlightMode: "gradient", density: 7, particleSize: 2.8, fontSize: 150 }))),
+      h(FadeContent, { delay: 1.65, duration: 1.3 },
+        h("div", { className: "letter" },
+          h("p", null, "2026 的最后十分钟里，我不想看别人家的跨年。"),
+          h("p", { className: "strong" }, "你愿不愿意，做我的 2027？"))),
+      h(FadeContent, { delay: 2.1, duration: 1.2 },
+        h("div", { className: "sign" }, "—— " + CONFIG.sign)),
+      h(FadeContent, { delay: 2.5, duration: 1.1 },
+        h("div", { className: "cta" },
+          h("button", { className: "cta-btn", onClick: function () { if (props.onRespond) props.onRespond(); } },
+            "回 答 我", h("span", { className: "arrow" }, "→")))),
+      h(FadeContent, { delay: 2.85, duration: 1 },
+        h("div", { className: "play-hint" }, "移动光标扰动粒子 · 点击迸发火花")));
+  }
+
+  /* ===== 场景三：回应（愿意 / 再想想）===== */
+  function RespondScene(props) {
+    var count = useCountdown();
+    var answer = props.answer;
+    var msg = answer === "yes" ? "那 说 好 了 —— 2027，我 们 开 始。❤"
+      : answer === "no" ? "没 关 系，答 案 可 以 慢 慢 想。我 一 直 在。" : "";
+    var cd = count.done ? "就 在 这 一 刻" : "距 离 那 一 刻 · " + ("0" + count.d).slice(-2) + " 天 " + ("0" + count.h).slice(-2) + " 时";
+    return h(React.Fragment, null,
+      answer === "yes" && h(Fireworks, null),
+      h(FadeContent, { delay: 0.1, duration: 1 },
+        h(ShinyText, { text: "2026 · 星 河 之 约", speed: 7, className: "eyebrow" })),
+      h(FadeContent, { delay: 0.4, duration: 1.1 },
+        h("div", { className: "resp-q" }, "那 么 ， 你 的 答 案 ？")),
+      answer
+        ? h("div", { className: "resp-msg" }, msg)
+        : h(FadeContent, { delay: 0.8, duration: 1.1 },
+            h("div", { className: "resp-btns" },
+              h("button", { className: "resp-btn resp-yes", onClick: function () { props.onChoose("yes"); } }, "我 愿 意 ❤"),
+              h("button", { className: "resp-btn resp-no", onClick: function () { props.onChoose("no"); } }, "让 我 再 想 想"))),
+      answer && h("button", { className: "resp-again", onClick: function () { props.onChoose(null); } }, "换 一 个 答 案"),
+      h("div", { className: "resp-sub" }, cd),
+      h(FadeContent, { delay: 1.1, duration: 1 },
+        h("div", { className: "resp-actions" },
+          h("button", { className: "resp-back", onClick: function () { if (props.onBack) props.onBack(); } }, "‹ 回到信笺"),
+          h("span", { className: "resp-sep" }, "·"),
+          h("button", { className: "resp-back", onClick: function () { if (props.onReseal) props.onReseal(); } }, "重新拆开"))));
+  }
+
+  /* ===== 烟花庆祝（事件驱动：粒子结束后自动停帧）===== */
+  function Fireworks() {
+    var ref = React.useRef(null);
+    React.useEffect(function () {
+      var cvs = ref.current, ctx = cvs.getContext("2d");
+      var DPR = 1.25;
+      var W = cvs.clientWidth, H = cvs.clientHeight;
+      cvs.width = W * DPR; cvs.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      var colors = ["#ff9ecb", "#ffd9ef", "#c9a4ff", "#9ee6ff", "#ffe08a", "#ffffff"];
+      var parts = [];
+      var burst = function (cx, cy) {
+        var n = 64;
+        for (var i = 0; i < n; i++) {
+          var a = i / n * Math.PI * 2 + rand(-0.15, 0.15);
+          var sp = rand(2.2, 8.6);
+          parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, decay: rand(0.008, 0.02), col: colors[(Math.random() * colors.length) | 0], w: rand(1.4, 3) });
+        }
+      };
+      var plan = [
+        { t: 0, x: W * 0.32, y: H * 0.42 }, { t: 420, x: W * 0.68, y: H * 0.36 },
+        { t: 840, x: W * 0.5, y: H * 0.3 }, { t: 1400, x: W * 0.22, y: H * 0.34 },
+        { t: 2000, x: W * 0.78, y: H * 0.4 }
+      ];
+      var t0 = performance.now(), raf = 0;
+      var loop = function (now) {
+        var el = now - t0;
+        for (var i = 0; i < plan.length; i++) if (el >= plan[i].t && !plan[i].fired) { plan[i].fired = true; burst(plan[i].x, plan[i].y); }
+        ctx.clearRect(0, 0, W, H);
+        ctx.globalCompositeOperation = "lighter";
+        parts = parts.filter(function (p) { return p.life > 0; });
+        for (var j = 0; j < parts.length; j++) {
+          var p = parts[j];
+          p.life -= p.decay; p.vy += 0.06; p.vx *= 0.985; p.vy *= 0.985;
+          p.x += p.vx; p.y += p.vy;
+          var a = clamp(p.life, 0, 1);
+          ctx.globalAlpha = a; ctx.strokeStyle = p.col; ctx.lineWidth = p.w; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 3, p.y - p.vy * 3); ctx.stroke();
+        }
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+        if (parts.length > 0 || el < 1200) raf = requestAnimationFrame(loop);
+      };
+      raf = requestAnimationFrame(loop);
+      return function () { cancelAnimationFrame(raf); };
+    }, []);
+    return h("canvas", { ref: ref, className: "layer", style: { zIndex: 38 } });
+  }
+
   /* ===== 应用 ===== */
   function App() {
     useClickSpark("spark-layer", { count: 30 });
-    return React.createElement(React.Fragment, null,
-      React.createElement(SoftAurora, { speed: 0.5 }),
-      React.createElement("div", { className: "vignette" }),
-      React.createElement(Particles, { count: 85, twinkle: true, color: "#ffe1f2" }),
-      React.createElement("div", { className: "stage" },
-        React.createElement(FadeContent, { delay: 0.15, duration: 1.2 },
-          React.createElement(ShinyText, { text: "2026 · 星 河 之 约", speed: 7, className: "eyebrow" })),
-        React.createElement(FadeContent, { delay: 0.45, duration: 1.3 },
-          React.createElement("div", { className: "cd-block" }, React.createElement(CountDown, null))),
-        React.createElement(FadeContent, { delay: 0.95, duration: 1.3 },
-          React.createElement("div", { className: "heart-wrap" }, React.createElement(PulseHeart, { size: 78, bpm: 70 }))),
-        React.createElement(FadeContent, { delay: 1.2, duration: 1.4 },
-          React.createElement("div", { className: "ptext-wrap" },
-            React.createElement(ParticleText, { text: CONFIG.text, highlightColor: CONFIG.highlight, color: CONFIG.color, highlightMode: "gradient", density: 7, particleSize: 2.8, fontSize: 150 }))),
-        React.createElement(FadeContent, { delay: 1.7, duration: 1.4 },
-          React.createElement("div", { className: "letter" },
-            React.createElement("p", null, "2026 的最后十分钟里，我不想看别人家的跨年。"),
-            React.createElement("p", { className: "strong" }, "你愿不愿意，做我的 2027？"))),
-        React.createElement(FadeContent, { delay: 2.2, duration: 1.3 },
-          React.createElement("div", { className: "sign" }, "—— " + CONFIG.sign)))
-    );
+    var st = React.useState("envelope");
+    var scene = st[0], setScene = st[1];
+    var st2 = React.useState(null);
+    var leaving = st2[0], setLeaving = st2[1];
+    var st3 = React.useState(null);
+    var answer = st3[0], setAnswer = st3[1];
+    var go = function (next, cross) {
+      if (cross) {
+        setLeaving(scene);
+        setScene(next);
+        setTimeout(function () { setLeaving(null); }, 640);
+      } else {
+        setLeaving(null);
+        setScene(next);
+      }
+    };
+    return h(React.Fragment, null,
+      h(SoftAurora, { speed: 0.5 }),
+      h("div", { className: "vignette" }),
+      h(Particles, { count: 85, twinkle: true, color: "#ffe1f2" }),
+      h("div", { className: "scenes" },
+        scene === "envelope" && h("div", { className: "scene scene-in" },
+          h(EnvelopeScene, { onOpen: function () { go("letter", true); } })),
+        scene === "letter" && h("div", { className: "scene scene-in" },
+          h(LetterScene, { onRespond: function () { go("respond"); } })),
+        scene === "respond" && h("div", { className: "scene scene-in" },
+          h(RespondScene, { answer: answer, onChoose: setAnswer, onBack: function () { go("letter"); }, onReseal: function () { go("envelope"); } })),
+        leaving === "envelope" && h("div", { className: "scene scene-out" },
+          h(EnvelopeScene, { open: true, static: true })),
+        h(SceneDots, { current: scene === "envelope" ? 0 : scene === "letter" ? 1 : 2 })));
   }
 
   /* ===== 挂载 ===== */
