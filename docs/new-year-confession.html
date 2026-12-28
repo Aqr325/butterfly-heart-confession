@@ -12,6 +12,15 @@
     --pink: #ff6fa8;
     --violet: #9b6bff;
     --cyan: #5fd4ff;
+    --gold: #d4af37;
+    --gold-soft: #e8c478;
+    /* 动效令牌：全局统一缓动曲线与时长，避免各处数字漂移 */
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+    --ease-soft: cubic-bezier(0.45, 0, 0.18, 1);
+    --dur-1: 0.25s;
+    --dur-2: 0.6s;
+    --dur-3: 0.95s;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   /* 防黑屏：React 挂载前/失败时 body 呈柔和深紫渐变，而非纯黑死屏 */
@@ -34,11 +43,11 @@
   }
   .eyebrow {
     font-size: clamp(11px, 1.6vw, 13px); letter-spacing: 0.42em; text-transform: uppercase;
-    color: rgba(220, 208, 255, 0.52); margin-bottom: 30px;
+    padding-left: 0.42em; color: rgba(220, 208, 255, 0.62); margin-bottom: 30px;
   }
   /* 倒计时 */
   .cd-block { margin-bottom: 16px; }
-  .cd-title { font-size: 12px; letter-spacing: 0.44em; color: rgba(220, 208, 255, 0.5); margin-bottom: 14px; }
+  .cd-title { font-size: 11.5px; letter-spacing: 0.44em; padding-left: 0.44em; color: rgba(220, 208, 255, 0.62); margin-bottom: 14px; }
   .cd-grid { display: flex; align-items: flex-start; justify-content: center; gap: 9px; }
   .cd-cell {
     min-width: 64px; padding: 12px 7px 10px; border-radius: 15px;
@@ -52,9 +61,9 @@
     background: linear-gradient(180deg, #ffffff 0%, #ffc0e0 46%, #b98bff 100%);
     -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   }
-  .cd-unit { display: block; margin-top: 7px; font-size: 10.5px; letter-spacing: 0.22em; color: rgba(220, 208, 255, 0.52); }
-  .cd-sep { font-size: 22px; font-weight: 300; color: rgba(255, 180, 220, 0.4); padding-top: 10px; }
-  .cd-foot { margin-top: 13px; font-size: 11.5px; letter-spacing: 0.3em; color: rgba(210, 198, 255, 0.42); }
+  .cd-unit { display: block; margin-top: 7px; font-size: 11px; letter-spacing: 0.22em; color: rgba(220, 208, 255, 0.58); }
+  .cd-sep { font-size: 22px; font-weight: 300; color: rgba(255, 180, 220, 0.44); padding-top: 10px; }
+  .cd-foot { margin-top: 13px; font-size: 11.5px; letter-spacing: 0.3em; padding-left: 0.3em; color: rgba(210, 198, 255, 0.52); }
   /* 心形 + 粒子字 */
   .heart-wrap { margin: 0 0 2px; }
   .ptext-wrap { width: min(1040px, 94vw); height: 168px; }
@@ -65,19 +74,20 @@
     font-size: clamp(19px, 2.9vw, 29px); letter-spacing: 0.1em; color: #ffd9ef;
     text-shadow: 0 0 26px rgba(255, 143, 196, 0.4); margin-top: 12px;
   }
-  .sign { margin-top: 18px; font-size: clamp(13px, 1.7vw, 17px); letter-spacing: 0.18em; color: rgba(220, 208, 255, 0.58); font-family: "Songti SC", "STSong", "Noto Serif SC", serif; }
-  .hint {
-    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
-    z-index: 30; font-size: 11.5px; letter-spacing: 0.26em; white-space: nowrap;
-    color: rgba(210, 198, 255, 0.36);
-  }
+  .sign { margin-top: 18px; font-size: clamp(13px, 1.7vw, 17px); letter-spacing: 0.18em; padding-left: 0.18em; color: rgba(220, 208, 255, 0.66); font-family: "Songti SC", "STSong", "Noto Serif SC", serif; }
+  /* 选中态：与暗色金调统一，避免浏览器默认蓝色破坏氛围 */
+  ::selection { background: rgba(212, 175, 55, 0.32); color: #fff8e8; }
   @media (max-width: 560px) {
     .cd-cell { min-width: 54px; padding: 9px 4px 8px; }
     .cd-num { font-size: 23px; }
     .cd-sep { display: none; }
     .cd-grid { gap: 6px; }
     .ptext-wrap { height: 150px; }
-    .hint { letter-spacing: 0.14em; white-space: normal; padding: 0 16px; }
+    /* 小字按钮补足触控热区，避免误点 */
+    .resp-again, .resp-back { padding: 10px 14px; }
+    /* 日期行：窄屏收紧字距并禁止折行，保持一行完整 */
+    .env-foot-text { font-size: 10px; letter-spacing: 0.2em; white-space: nowrap; }
+    .env-rule { width: 46px; }
   }
   /* ===== 多幕场景容器 ===== */
   .scenes { position: relative; z-index: 20; min-height: 100vh; }
@@ -86,21 +96,21 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; padding: 42px 20px 56px;
   }
-  .scene-in { animation: sceneIn 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .scene-out { position: absolute; inset: 0; z-index: 30; animation: sceneOut 0.6s cubic-bezier(0.5, 0, 0.75, 0) both; }
+  .scene-in { animation: sceneIn var(--dur-3) var(--ease-out) both; }
+  .scene-out { position: absolute; inset: 0; z-index: 30; animation: sceneOut var(--dur-2) var(--ease-in) both; }
   @keyframes sceneIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
   @keyframes sceneOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-26px) scale(0.97); } }
   /* ===== 场景一：信封（黑金烫金）===== */
-  .env-eyebrow { font-size: clamp(11px, 1.6vw, 13px); letter-spacing: 0.42em; text-transform: uppercase; color: rgba(232, 196, 120, 0.72); margin-bottom: 22px; }
+  .env-eyebrow { font-size: clamp(11px, 1.6vw, 13px); letter-spacing: 0.42em; padding-left: 0.42em; text-transform: uppercase; color: rgba(232, 196, 120, 0.8); margin-bottom: 22px; }
   .env-caption {
     font-size: clamp(18px, 2.6vw, 26px); letter-spacing: 0.18em;
     font-family: "Songti SC", "STSong", "Noto Serif SC", serif; font-weight: 600;
     background: linear-gradient(100deg, #b8873a 0%, #f0d48a 28%, #fff6d8 44%, #ffe6a3 50%, #fff6d8 56%, #f0d48a 72%, #b8873a 100%);
-    background-size: 200% 100%; -webkit-background-clip: text; background-clip: text;
+    background-size: 100% 100%; -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent; color: transparent;
   }
-  .env-sub { margin-top: 12px; font-size: clamp(11px, 1.4vw, 12.5px); letter-spacing: 0.3em; color: rgba(212, 178, 110, 0.58); }
-  .env-count { margin: 20px 0 24px; font-size: clamp(11px, 1.5vw, 13px); letter-spacing: 0.2em; color: rgba(232, 196, 120, 0.7); font-variant-numeric: tabular-nums; }
+  .env-sub { margin-top: 12px; font-size: clamp(11px, 1.4vw, 12.5px); letter-spacing: 0.3em; padding-left: 0.3em; color: rgba(212, 178, 110, 0.7); }
+  .env-count { margin: 20px 0 24px; font-size: clamp(11px, 1.5vw, 13px); letter-spacing: 0.2em; padding-left: 0.2em; color: rgba(232, 196, 120, 0.78); font-variant-numeric: tabular-nums; }
   .envelope {
     position: relative; width: min(380px, 82vw); height: min(252px, 55vw);
     perspective: 1400px; cursor: pointer;
@@ -184,19 +194,19 @@
   .env-footer { margin-top: 22px; display: flex; align-items: center; justify-content: center; gap: 14px; }
   .env-rule { height: 1px; width: 62px; background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.65)); }
   .env-rule.right { background: linear-gradient(90deg, rgba(212, 175, 55, 0.65), transparent); }
-  .env-foot-text { font-size: 10.5px; letter-spacing: 0.34em; color: rgba(232, 196, 120, 0.5); }
-  .env-hint { margin-top: 24px; font-size: 11.5px; letter-spacing: 0.3em; color: rgba(232, 196, 120, 0.6); animation: hintBlink 2.6s ease-in-out infinite; }
-  @keyframes hintBlink { 0%, 100% { opacity: 0.42; } 50% { opacity: 1; } }
+  .env-foot-text { font-size: 11px; letter-spacing: 0.34em; color: rgba(232, 196, 120, 0.62); }
+  .env-hint { margin-top: 24px; font-size: 11.5px; letter-spacing: 0.3em; padding-left: 0.3em; color: rgba(232, 196, 120, 0.7); animation: hintBlink 2.6s ease-in-out infinite; }
+  @keyframes hintBlink { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
   /* ===== 场景二/三：按钮与回应 ===== */
   .cta { margin-top: 26px; }
-  .play-hint { margin-top: 20px; font-size: 11px; letter-spacing: 0.24em; color: rgba(210, 198, 255, 0.34); }
+  .play-hint { margin-top: 20px; font-size: 11px; letter-spacing: 0.24em; padding-left: 0.24em; color: rgba(210, 198, 255, 0.46); }
   .cta-btn {
     display: inline-flex; align-items: center; gap: 10px; padding: 13px 34px; border-radius: 999px;
     border: 1px solid rgba(255, 180, 220, 0.4); cursor: pointer; user-select: none;
     background: linear-gradient(120deg, rgba(255, 111, 168, 0.26), rgba(155, 107, 255, 0.26));
     color: #ffe3f1; font-size: 14px; letter-spacing: 0.22em; font-family: inherit;
     box-shadow: 0 8px 30px rgba(255, 111, 168, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    transition: transform 0.25s, box-shadow 0.25s, background 0.25s;
+    transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1), background var(--dur-1);
   }
   .cta-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 42px rgba(255, 111, 168, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16); background: linear-gradient(120deg, rgba(255, 111, 168, 0.4), rgba(155, 107, 255, 0.4)); }
   .cta-btn:active { transform: translateY(0) scale(0.98); }
@@ -206,7 +216,7 @@
   .resp-btns { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; margin-top: 34px; }
   .resp-btn {
     padding: 15px 40px; border-radius: 999px; cursor: pointer; user-select: none;
-    font-size: 16px; letter-spacing: 0.14em; font-family: inherit; transition: transform 0.25s, box-shadow 0.25s, color 0.25s, border-color 0.25s;
+    font-size: 16px; letter-spacing: 0.14em; font-family: inherit; transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1), color var(--dur-1), border-color var(--dur-1);
   }
   .resp-yes { border: 1px solid rgba(255, 143, 196, 0.55); background: linear-gradient(120deg, rgba(255, 111, 168, 0.44), rgba(255, 111, 168, 0.24)); color: #fff; box-shadow: 0 10px 34px rgba(255, 111, 168, 0.28); }
   .resp-yes:hover { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 46px rgba(255, 111, 168, 0.44); }
@@ -218,20 +228,159 @@
     animation: msgIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   @keyframes msgIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-  .resp-again { margin-top: 16px; background: none; border: 0; cursor: pointer; padding: 6px 12px; font-family: inherit; font-size: 11.5px; letter-spacing: 0.26em; color: rgba(210, 198, 255, 0.42); transition: color 0.25s; }
-  .resp-again:hover { color: rgba(255, 200, 228, 0.85); }
-  .resp-sub { margin-top: 30px; font-size: 11.5px; letter-spacing: 0.3em; color: rgba(210, 198, 255, 0.42); font-variant-numeric: tabular-nums; }
+  .resp-again { margin-top: 16px; background: none; border: 0; cursor: pointer; padding: 6px 12px; font-family: inherit; font-size: 11.5px; letter-spacing: 0.26em; color: rgba(210, 198, 255, 0.54); transition: color var(--dur-1); }
+  .resp-again:hover { color: rgba(255, 200, 228, 0.88); }
+  .resp-sub { margin-top: 30px; font-size: 11.5px; letter-spacing: 0.3em; padding-left: 0.3em; color: rgba(210, 198, 255, 0.52); font-variant-numeric: tabular-nums; }
   .resp-actions { margin-top: 16px; display: flex; align-items: center; gap: 12px; }
-  .resp-back { background: none; border: 0; cursor: pointer; padding: 6px 10px; font-family: inherit; font-size: 12px; letter-spacing: 0.2em; color: rgba(210, 198, 255, 0.5); transition: color 0.25s; }
-  .resp-back:hover { color: rgba(255, 200, 228, 0.9); }
-  .resp-sep { color: rgba(210, 198, 255, 0.28); font-size: 12px; }
+  .resp-back { background: none; border: 0; cursor: pointer; padding: 6px 10px; font-family: inherit; font-size: 11.5px; letter-spacing: 0.2em; color: rgba(210, 198, 255, 0.62); transition: color var(--dur-1); }
+  .resp-back:hover { color: rgba(255, 200, 228, 0.92); }
+  .resp-sep { color: rgba(210, 198, 255, 0.4); font-size: 11.5px; }
+  /* 键盘可达：聚焦环统一金色，鼠标用户不受影响 */
+  .cta-btn:focus-visible, .resp-btn:focus-visible, .resp-again:focus-visible, .resp-back:focus-visible,
+  .resp-next:focus-visible, .vow-seal:focus-visible, .vow-replay:focus-visible {
+    outline: 2px solid rgba(232, 196, 120, 0.9); outline-offset: 4px;
+  }
+  .resp-next {
+    margin-top: 26px; padding: 12px 30px; border-radius: 999px; cursor: pointer;
+    font-family: inherit; font-size: 13.5px; letter-spacing: 0.2em; color: #fff6d8;
+    border: 1px solid rgba(240, 212, 138, 0.6);
+    background: linear-gradient(120deg, rgba(212, 175, 55, 0.28), rgba(168, 128, 58, 0.2));
+    box-shadow: 0 8px 28px rgba(212, 175, 55, 0.18);
+    transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1), border-color var(--dur-1);
+  }
+  .resp-next:hover { transform: translateY(-2px); border-color: rgba(245, 214, 123, 0.9); box-shadow: 0 14px 38px rgba(212, 175, 55, 0.34); }
+  .resp-next:active { transform: translateY(0) scale(0.98); }
+  /* ===== 场景二：拾光（回忆卡片）===== */
+  .gold-title {
+    font-size: clamp(20px, 3vw, 30px); letter-spacing: 0.2em; padding-left: 0.2em;
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif; font-weight: 600;
+    background: linear-gradient(100deg, #b8873a 0%, #f0d48a 28%, #fff6d8 50%, #f0d48a 72%, #b8873a 100%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .mem-sub { margin-top: 12px; font-size: clamp(11px, 1.5vw, 13px); letter-spacing: 0.3em; padding-left: 0.3em; color: rgba(212, 178, 110, 0.66); }
+  .mem-grid {
+    margin-top: 38px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px; width: min(940px, 92vw); text-align: center;
+  }
+  .mem-grid > div > .mem-card { height: 100%; }
+  .mem-card {
+    position: relative; padding: 30px 20px 26px; border-radius: 14px;
+    background: linear-gradient(160deg, rgba(30, 22, 12, 0.78), rgba(12, 9, 6, 0.86));
+    border: 1px solid rgba(212, 175, 55, 0.34);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 0 22px rgba(212, 175, 55, 0.06);
+    transition: transform var(--dur-2) var(--ease-out), border-color var(--dur-1), box-shadow var(--dur-2);
+  }
+  .mem-card::before {
+    content: ""; position: absolute; inset: 7px; border-radius: 9px;
+    border: 1px solid rgba(212, 175, 55, 0.18); pointer-events: none;
+  }
+  .mem-card:hover {
+    transform: translateY(-7px); border-color: rgba(240, 212, 138, 0.68);
+    box-shadow: 0 26px 52px rgba(0, 0, 0, 0.55), 0 0 28px rgba(212, 175, 55, 0.14), inset 0 0 26px rgba(212, 175, 55, 0.1);
+  }
+  .mem-icon { width: 34px; height: 32px; margin: 0 auto 14px; display: block; filter: drop-shadow(0 0 10px rgba(212,175,55,.35)); }
+  .mem-date { font-size: 11px; letter-spacing: 0.26em; padding-left: 0.26em; color: rgba(232, 196, 120, 0.72); font-variant-numeric: tabular-nums; }
+  .mem-line { width: 34px; height: 1px; margin: 14px auto; background: linear-gradient(90deg, transparent, rgba(212,175,55,.65), transparent); }
+  .mem-text {
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: clamp(14px, 1.8vw, 17px); letter-spacing: 0.12em; line-height: 1.9;
+    color: rgba(246, 234, 210, 0.86); white-space: pre-line;
+  }
+  .mem-cta { margin-top: 42px; }
+  @media (max-width: 720px) {
+    .mem-grid { grid-template-columns: 1fr; gap: 14px; width: min(360px, 88vw); }
+    .mem-card { padding: 22px 18px 20px; }
+    .mem-icon { margin-bottom: 10px; }
+    .mem-line { margin: 10px auto; }
+    .mem-cta { margin-top: 30px; }
+  }
+  /* ===== 场景五：2027 约定卡 ===== */
+  .vow-card {
+    position: relative; margin-top: 32px; padding: 34px 40px 30px;
+    width: min(600px, 90vw); border-radius: 14px; text-align: center;
+    background: linear-gradient(165deg, rgba(30, 22, 12, 0.97) 0%, rgba(11, 8, 5, 0.98) 100%);
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    box-shadow: 0 26px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(212, 175, 55, 0.09), inset 0 0 28px rgba(212, 175, 55, 0.05);
+  }
+  .vow-card::before {
+    content: ""; position: absolute; inset: 8px; border-radius: 9px;
+    border: 1px solid rgba(212, 175, 55, 0.22); pointer-events: none;
+  }
+  .vow-crest { width: 46px; height: 46px; margin: 0 auto 12px; display: block; }
+  .vow-head {
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: clamp(18px, 2.5vw, 24px); letter-spacing: 0.22em; padding-left: 0.22em;
+    color: #f6e2b0; text-shadow: 0 0 20px rgba(212,175,55,.28);
+  }
+  .vow-list { margin-top: 22px; display: flex; flex-direction: column; gap: 13px; }
+  .vow-item {
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: clamp(14px, 1.9vw, 17px); letter-spacing: 0.14em; line-height: 1.6;
+    color: rgba(246, 234, 210, 0.84);
+  }
+  .vow-item b { color: #e8c478; font-weight: 600; margin-right: 10px; }
+  .vow-divider { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 24px 0 18px; }
+  .vow-rule { height: 1px; width: 74px; background: linear-gradient(90deg, transparent, rgba(212,175,55,.6)); }
+  .vow-rule.right { background: linear-gradient(90deg, rgba(212,175,55,.6), transparent); }
+  .vow-diamond { width: 6px; height: 6px; background: #d4af37; transform: rotate(45deg); box-shadow: 0 0 10px rgba(212,175,55,.6); }
+  .vow-form { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .vow-input {
+    flex: 1 1 260px; min-width: 0; max-width: 380px;
+    padding: 11px 16px; border-radius: 999px; font-family: inherit; font-size: 13px;
+    letter-spacing: 0.1em; color: #f6e9cf; background: rgba(8, 6, 4, 0.72);
+    border: 1px solid rgba(212, 175, 55, 0.36); outline: none;
+    transition: border-color var(--dur-1), box-shadow var(--dur-1);
+  }
+  .vow-input::placeholder { color: rgba(232, 196, 120, 0.38); }
+  .vow-input:focus { border-color: rgba(240, 212, 138, 0.8); box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.14); }
+  .vow-seal {
+    padding: 11px 24px; border-radius: 999px; cursor: pointer; font-family: inherit;
+    font-size: 12.5px; letter-spacing: 0.2em; color: #1a1207; font-weight: 600;
+    border: 1px solid #f0d48a; background: linear-gradient(120deg, #f5d67b, #d4af37);
+    box-shadow: 0 6px 20px rgba(212, 175, 55, 0.25);
+    transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1);
+  }
+  .vow-seal:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(212, 175, 55, 0.4); }
+  .vow-seal:active { transform: translateY(0) scale(0.98); }
+  .vow-seal:disabled { opacity: 0.45; cursor: default; transform: none; }
+  .vow-wish {
+    margin-top: 18px; font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: clamp(14px, 2vw, 18px); letter-spacing: 0.16em; line-height: 1.7;
+    background: linear-gradient(100deg, #b8873a, #f0d48a 30%, #fff6d8 50%, #f0d48a 70%, #b8873a);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    animation: msgIn 0.8s var(--ease-out) both;
+  }
+  .vow-empty { margin-top: 16px; font-size: 11.5px; letter-spacing: 0.24em; padding-left: 0.24em; color: rgba(232, 196, 120, 0.42); }
+  .vow-sign { margin-top: 22px; font-size: 11.5px; letter-spacing: 0.22em; padding-left: 0.22em; color: rgba(232, 196, 120, 0.56); }
+  .vow-actions { margin-top: 28px; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+  .vow-replay {
+    background: none; border: 1px solid rgba(255, 180, 220, 0.34); cursor: pointer;
+    padding: 10px 24px; border-radius: 999px; font-family: inherit; font-size: 12px;
+    letter-spacing: 0.2em; color: #ffd9ef; transition: border-color var(--dur-1), transform var(--dur-1) var(--ease-out), background var(--dur-1);
+  }
+  .vow-replay:hover { border-color: rgba(255, 180, 220, 0.72); background: rgba(255, 111, 168, 0.12); transform: translateY(-2px); }
+  @media (max-width: 560px) {
+    .vow-card { padding: 26px 18px 24px; }
+    .vow-form { flex-direction: column; align-items: stretch; }
+    .vow-input { max-width: none; flex: none; }
+    .vow-actions { gap: 8px; }
+    .vow-sign { font-size: 10.5px; letter-spacing: 0.14em; padding-left: 0.14em; }
+  }
   /* ===== 进度点 ===== */
   .dots { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 9px; z-index: 32; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(220, 208, 255, 0.22); transition: all 0.4s; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(220, 208, 255, 0.3); transition: all var(--dur-2); }
   .dot.on { background: #e8c478; box-shadow: 0 0 12px rgba(232, 196, 120, 0.85); transform: scale(1.15); }
   @media (max-width: 560px) {
+    .scene { padding: 36px 16px 96px; }
     .resp-btns { flex-direction: column; align-items: center; }
     .resp-btn { width: min(300px, 82vw); }
+  }
+  /* 尊重系统「减少动态效果」偏好：停掉循环装饰动画，保留功能与可读性 */
+  @media (prefers-reduced-motion: reduce) {
+    .envelope, .envelope .env-seal, .env-hint, .cta-btn .arrow { animation: none !important; }
+    .scene-in, .scene-out, .env-letter, .env-flap, .env-seal, .resp-msg, .vow-wish {
+      animation-duration: 0.01ms !important; transition-duration: 0.01ms !important;
+    }
   }
 </style>
 </head>
@@ -587,6 +736,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
     color: "#e9dcff",
     sign: "藏在星光里的那句喜欢"
   };
+  var GOLD_SHINY = "linear-gradient(100deg, rgba(212,178,110,0.55) 0%, rgba(212,178,110,0.55) 38%, #fff6d8 48%, #ffe9a8 50%, #fff6d8 52%, rgba(212,178,110,0.55) 62%, rgba(212,178,110,0.55) 100%)";
   var PAUSE = { on: false };
   var rand = function (a, b) { return a + Math.random() * (b - a); };
   var lerp = function (a, b, t) { return a + (b - a) * t; };
@@ -1059,8 +1209,11 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 
   /* ===== 进度点 ===== */
   function SceneDots(props) {
+    var total = props.total || 3;
+    var arr = [];
+    for (var i = 0; i < total; i++) arr.push(i);
     return h("div", { className: "dots" },
-      [0, 1, 2].map(function (i) { return h("span", { key: i, className: "dot" + (i === props.current ? " on" : "") }); }));
+      arr.map(function (i) { return h("span", { key: i, className: "dot" + (i === props.current ? " on" : "") }); }));
   }
 
   /* ===== 场景一：信封（点开火漆拆信）===== */
@@ -1162,7 +1315,47 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
         h("div", { className: "env-hint" }, opening ? "正 在 为 你 拆 开 …" : "轻 点 火 漆 ， 拆 开 它")));
   }
 
-  /* ===== 场景二：信笺（倒计时 + 心形 + 粒子字 + 告白）===== */
+  /* ===== 场景二：拾光（回忆卡片）===== */
+  function MemoryScene(props) {
+    var cards = [
+      { date: "2024 · 初 见", text: "那 天 风 很 轻 ，\n你 恰 好 回 头", icon: "star" },
+      { date: "2025 · 并 肩", text: "把 顺 路 ，\n慢 慢 走 成 了 每 天", icon: "moon" },
+      { date: "2026 · 心 动", text: "倒 数 开 始 前 ，\n我 先 想 到 了 你", icon: "heart" }
+    ];
+    var icon = function (kind) {
+      if (kind === "star") return h("path", { d: "M17 3 L20.2 12.8 L30 16 L20.2 19.2 L17 29 L13.8 19.2 L4 16 L13.8 12.8 Z", fill: "url(#memGold)", opacity: "0.92" });
+      if (kind === "moon") return h("path", { d: "M23.5 4.5 A12 12 0 1 0 28 21 A10 10 0 0 1 23.5 4.5 Z", fill: "url(#memGold)", opacity: "0.92" });
+      return h("path", { d: "M17 28 C 6 20.5, 2.5 15, 2.5 10.5 C 2.5 6.5, 5.5 3.5, 9.2 3.5 C 12 3.5, 15.2 5.5, 17 8.6 C 18.8 5.5, 22 3.5, 24.8 3.5 C 28.5 3.5, 31.5 6.5, 31.5 10.5 C 31.5 15, 28 20.5, 17 28 Z", fill: "url(#memGold)", opacity: "0.92" });
+    };
+    return h(React.Fragment, null,
+      h(FadeContent, { delay: 0.02, duration: 0.8 },
+        h(ShinyText, { text: "拾 光 · 那 些 没 说 出 口 的 瞬 间", speed: 7, className: "eyebrow", palette: GOLD_SHINY })),
+      h(FadeContent, { delay: 0.16, duration: 0.9 },
+        h("div", { className: "gold-title" }, "把 回 忆 慢 慢 摊 开")),
+      h(FadeContent, { delay: 0.3, duration: 0.9 },
+        h("div", { className: "mem-sub" }, "写 给 你 的 ， 不 只 是 今 夜")),
+      h("div", { className: "mem-grid" },
+        cards.map(function (c, i) {
+          return h(FadeContent, { key: i, delay: 0.44 + i * 0.16, duration: 0.95, y: 32 },
+            h("div", { className: "mem-card" },
+              h("svg", { className: "mem-icon", viewBox: "0 0 34 32" },
+                h("defs", null,
+                  h("linearGradient", { id: "memGold", x1: "0", y1: "0", x2: "1", y2: "1" },
+                    h("stop", { offset: "0%", stopColor: "#fff3cf" }),
+                    h("stop", { offset: "55%", stopColor: "#d4af37" }),
+                    h("stop", { offset: "100%", stopColor: "#a9803a" }))),
+                icon(c.icon)),
+              h("div", { className: "mem-date" }, c.date),
+              h("div", { className: "mem-line" }),
+              h("div", { className: "mem-text" }, c.text)));
+        })),
+      h(FadeContent, { delay: 0.95, duration: 0.9 },
+        h("div", { className: "mem-cta" },
+          h("button", { className: "cta-btn", onClick: function () { if (props.onNext) props.onNext(); } },
+            "继 续 读 下 去", h("span", { className: "arrow" }, "→")))));
+  }
+
+  /* ===== 场景三：信笺（倒计时 + 心形 + 粒子字 + 告白）===== */
   function LetterScene(props) {
     return h(React.Fragment, null,
       h(FadeContent, { delay: 0.1, duration: 1.1 },
@@ -1188,7 +1381,7 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
         h("div", { className: "play-hint" }, "移动光标扰动粒子 · 点击迸发火花")));
   }
 
-  /* ===== 场景三：回应（愿意 / 再想想）===== */
+  /* ===== 场景四：回应（愿意 / 再想想）===== */
   function RespondScene(props) {
     var count = useCountdown();
     var answer = props.answer;
@@ -1208,6 +1401,10 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
               h("button", { className: "resp-btn resp-yes", onClick: function () { props.onChoose("yes"); } }, "我 愿 意 ❤"),
               h("button", { className: "resp-btn resp-no", onClick: function () { props.onChoose("no"); } }, "让 我 再 想 想"))),
       answer && h("button", { className: "resp-again", onClick: function () { props.onChoose(null); } }, "换 一 个 答 案"),
+      answer === "yes" && h(FadeContent, { delay: 0.25, duration: 1 },
+        h("div", null,
+          h("button", { className: "resp-next", onClick: function () { if (props.onPromise) props.onPromise(); } },
+            "收 下 这 份 约 定", h("span", { className: "arrow" }, "→")))),
       h("div", { className: "resp-sub" }, cd),
       h(FadeContent, { delay: 1.1, duration: 1 },
         h("div", { className: "resp-actions" },
@@ -1261,7 +1458,60 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
       raf = requestAnimationFrame(loop);
       return function () { cancelAnimationFrame(raf); };
     }, []);
-    return h("canvas", { ref: ref, className: "layer", style: { zIndex: 38 } });
+    return h("canvas", { ref: ref, className: "layer", style: { zIndex: -1 } });
+  }
+
+  /* ===== 场景五：2027 约定卡 ===== */
+  function PromiseScene(props) {
+    var st = React.useState("");
+    var wish = st[0], setWish = st[1];
+    var st2 = React.useState("");
+    var carved = st2[0], setCarved = st2[1];
+    var carve = function () {
+      var v = wish.trim();
+      if (v) { setCarved(v); setWish(""); }
+    };
+    return h(React.Fragment, null,
+      props.answered && h(Fireworks, { key: "fw" + (props.replayKey || 0) }),
+      h(FadeContent, { delay: 0.05, duration: 1 },
+        h(ShinyText, { text: "2027 · 与 你 有 关", speed: 7, className: "eyebrow", palette: GOLD_SHINY })),
+      h(FadeContent, { delay: 0.25, duration: 1.1 },
+        h("div", { className: "gold-title" }, "这 一 份 约 定 ， 给 我 们")),
+      h(FadeContent, { delay: 0.5, duration: 1.15 },
+        h("div", { className: "vow-card" },
+          h("svg", { className: "vow-crest", viewBox: "0 0 100 100" },
+            h("defs", null,
+              h("linearGradient", { id: "vowG", x1: "0", y1: "0", x2: "0", y2: "1" },
+                h("stop", { offset: "0%", stopColor: "#fff3cf" }),
+                h("stop", { offset: "45%", stopColor: "#f5d67b" }),
+                h("stop", { offset: "100%", stopColor: "#a9803a" }))),
+            h("path", { d: "M50 89 C 22 63, 9 47, 9 30 C 9 16, 19 8, 30 8 C 40 8, 47 14, 50 22 C 53 14, 60 8, 70 8 C 81 8, 91 16, 91 30 C 91 47, 78 63, 50 89 Z", fill: "url(#vowG)", stroke: "rgba(255,246,216,.7)", strokeWidth: "1.6" }),
+            h("path", { d: "M50 76 C 28 56, 18 43, 18 31", fill: "none", stroke: "rgba(255,246,216,.5)", strokeWidth: "1.5", strokeLinecap: "round" })),
+          h("div", { className: "vow-head" }, "2 0 2 7 · 我 们 的 约 定"),
+          h("div", { className: "vow-list" },
+            h("div", { className: "vow-item" }, h("b", null, "壹"), "一 起 看 新 年 的 第 一 场 日 出"),
+            h("div", { className: "vow-item" }, h("b", null, "贰"), "把 每 一 次 跨 年 都 过 成 我 们 的"),
+            h("div", { className: "vow-item" }, h("b", null, "叁"), "喜 欢 你 ， 不 止 2027")),
+          h("div", { className: "vow-divider" },
+            h("span", { className: "vow-rule" }), h("span", { className: "vow-diamond" }), h("span", { className: "vow-rule right" })),
+          h("div", { className: "vow-form" },
+            h("input", {
+              className: "vow-input", type: "text", maxLength: 36, value: wish,
+              placeholder: "写 一 句 只 属 于 我 们 的 约 定 …",
+              onChange: function (e) { setWish(e.target.value); },
+              onKeyDown: function (e) { if (e.key === "Enter") carve(); }
+            }),
+            h("button", { className: "vow-seal", disabled: !wish.trim(), onClick: carve }, "刻 上 去 ✦")),
+          carved
+            ? h("div", { className: "vow-wish" }, "「 " + carved + " 」")
+            : h("div", { className: "vow-empty" }, "留 一 行 ， 给 未 来 的 我 们"),
+          h("div", { className: "vow-sign" }, "—— " + CONFIG.sign + " · 2 0 2 6 . 1 2 . 3 1"))),
+      h(FadeContent, { delay: 0.9, duration: 1 },
+        h("div", { className: "vow-actions" },
+          props.answered && h("button", { className: "vow-replay", onClick: function () { if (props.onReplay) props.onReplay(); } }, "再 放 一 次 烟 火 ✦"),
+          h("button", { className: "resp-back", onClick: function () { if (props.onBack) props.onBack(); } }, "‹ 回 到 作 答"),
+          h("span", { className: "resp-sep" }, "·"),
+          h("button", { className: "resp-back", onClick: function () { if (props.onReseal) props.onReseal(); } }, "重 新 拆 开"))));
   }
 
   /* ===== 应用 ===== */
@@ -1273,6 +1523,8 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
     var leaving = st2[0], setLeaving = st2[1];
     var st3 = React.useState(null);
     var answer = st3[0], setAnswer = st3[1];
+    var st4 = React.useState(0);
+    var replayKey = st4[0], setReplayKey = st4[1];
     var go = function (next, cross) {
       if (cross) {
         setLeaving(scene);
@@ -1283,20 +1535,26 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
         setScene(next);
       }
     };
+    var reseal = function () { setAnswer(null); setReplayKey(0); go("envelope"); };
+    var idx = scene === "envelope" ? 0 : scene === "memory" ? 1 : scene === "letter" ? 2 : scene === "respond" ? 3 : 4;
     return h(React.Fragment, null,
       h(SoftAurora, { speed: 0.5 }),
       h("div", { className: "vignette" }),
       h(Particles, { count: 85, twinkle: true, color: "#ffe1f2" }),
       h("div", { className: "scenes" },
         scene === "envelope" && h("div", { className: "scene scene-in" },
-          h(EnvelopeScene, { onOpen: function () { go("letter", true); } })),
+          h(EnvelopeScene, { onOpen: function () { go("memory", true); } })),
+        scene === "memory" && h("div", { className: "scene scene-in" },
+          h(MemoryScene, { onNext: function () { go("letter"); } })),
         scene === "letter" && h("div", { className: "scene scene-in" },
           h(LetterScene, { onRespond: function () { go("respond"); } })),
         scene === "respond" && h("div", { className: "scene scene-in" },
-          h(RespondScene, { answer: answer, onChoose: setAnswer, onBack: function () { go("letter"); }, onReseal: function () { go("envelope"); } })),
+          h(RespondScene, { answer: answer, onChoose: setAnswer, onBack: function () { go("letter"); }, onReseal: reseal, onPromise: function () { go("promise"); } })),
+        scene === "promise" && h("div", { className: "scene scene-in" },
+          h(PromiseScene, { answered: answer === "yes", replayKey: replayKey, onReplay: function () { setReplayKey(replayKey + 1); }, onBack: function () { go("respond"); }, onReseal: reseal })),
         leaving === "envelope" && h("div", { className: "scene scene-out" },
           h(EnvelopeScene, { open: true, static: true })),
-        h(SceneDots, { current: scene === "envelope" ? 0 : scene === "letter" ? 1 : 2 })));
+        h(SceneDots, { current: idx, total: 5 })));
   }
 
   /* ===== 挂载 ===== */
